@@ -136,56 +136,6 @@ MeshWeaver/
 ```
 
 ---
-
-📂 Daily Development Logs
-
-Explore the implementation, progress, and documentation for each day:
-
-Week 1 — Communication and Core Foundations
-
-Day 1 – UDP Communication
-
-Day 2 – TCP Communication and Message Framing
-
-Day 3 – Peer Management and Discovery
-
-Day 4 – Resource Monitoring and Scheduling
-
-Day 5 – Gossip, Security, Journal and Dashboard
-
-Day 6 – Recovery and Journal Integrity
-
-Day 7 – Serialization and Remote Execution
-
-Week 2 — Peer Discovery and Resource Coordination
-
-Day 8 – Node Identity and Peer Information
-
-Day 9 – Routing Table
-
-Day 10 – Bootstrap and Peer Discovery
-
-Day 11 – FIND_NODE and Lookup Manager
-
-Days 12–13 – Resource Gossip Documentation
-
-Day 14 – Three-Node Integration
-
-Week 3 — Routing Reliability and Distributed Execution
-
-Day 15 – Routing Reliability
-
-Day 16 – Execution Tracking
-
-Day 17 – Task Analytics
-
-Day 18 – Node Reliability
-
-Day 19 – Reliability-Aware Scheduling
-
-Week 4 — Scheduler Integration and Distributed Execution
-
-Day 20 – Scheduler Integration and Task Dispatch
 ## 🚀 Installation and Setup
 
 ### 1. Clone the repository
