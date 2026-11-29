@@ -355,20 +355,112 @@ class Worker(asyncio.DatagramProtocol):
             task_id, cancelled,
         )
 
-    async def shutdown(self, cancel_pending=False):
-        """Stop accepting new tasks and finish existing work."""
-        self.shutting_down = True
+    async def shutdown(
+        self, cancel_pending=False, timeout=None
+    ):
+        """Gracefully stop the worker with an optional grace period."""
 
-        logger.info("Worker shutdown started")
+        import math
+
+        if timeout is not None:
+            if (
+                isinstance(timeout, bool)
+                or not isinstance(timeout, (int, float))
+                or not math.isfinite(timeout)
+                or timeout <= 0
+            ):
+                raise ValueError(
+                    "Shutdown timeout must be a positive finite number"
+                )
+
+        shutdown_task = getattr(
+            self, "_shutdown_task", None
+        )
+
+        if shutdown_task is None:
+            self.shutting_down = True
+            self.shutdown_timed_out = False
+            self.shutdown_completed = False
+
+            self._shutdown_task = asyncio.create_task(
+                self._perform_shutdown(
+                    cancel_pending, timeout
+                )
+            )
+
+        await asyncio.shield(self._shutdown_task)
+
+    def _request_shutdown_cancellation(self):
+        """Request cancellation without interrupting sync threads."""
+
+        requested = 0
+
+        for task_id, entry in list(self.task_map.items()):
+            task, _ = entry
+
+            if (
+                not task.done()
+                and not task.cancelling()
+                and task_id not in self.sync_running
+            ):
+                task.cancel()
+                requested += 1
+
+        return requested
+
+    async def _perform_shutdown(
+        self, cancel_pending, timeout
+    ):
+        """Execute the shared shutdown operation."""
+
+        started = time.perf_counter()
+
+        logger.info(
+            "Worker shutdown started | timeout=%s | cancel_pending=%s",
+            timeout, cancel_pending,
+        )
 
         if cancel_pending:
-            await asyncio.gather(
-                *(
-                    self.cancel_task(task_id)
-                    for task_id in list(self.task_map)
-                ),
-                return_exceptions=True,
+            requested = self._request_shutdown_cancellation()
+
+            logger.info(
+                "Shutdown cancellation requested | tasks=%s",
+                requested,
             )
+
+        active = set(self.tasks)
+
+        if active:
+            _, pending = await asyncio.wait(
+                active,
+                timeout=timeout,
+            )
+
+            if pending:
+                self.shutdown_timed_out = True
+
+                logger.warning(
+                    "Shutdown grace period expired | pending=%s",
+                    len(pending),
+                )
+
+                requested = self._request_shutdown_cancellation()
+
+                logger.info(
+                    "Timeout cancellation requested | tasks=%s",
+                    requested,
+                )
+
+                if self.sync_running:
+                    logger.warning(
+                        "Waiting for synchronous tasks | count=%s",
+                        len(self.sync_running),
+                    )
+
+                await asyncio.gather(
+                    *pending,
+                    return_exceptions=True,
+                )
 
         if self.tasks:
             await asyncio.gather(
@@ -376,7 +468,7 @@ class Worker(asyncio.DatagramProtocol):
                 return_exceptions=True,
             )
 
-        if self.cancel_handlers:
+        while self.cancel_handlers:
             await asyncio.gather(
                 *list(self.cancel_handlers),
                 return_exceptions=True,
@@ -385,7 +477,28 @@ class Worker(asyncio.DatagramProtocol):
         if self.transport is not None:
             self.transport.close()
 
-        logger.info("Worker shutdown completed")
+        self.shutdown_completed = True
+
+        logger.info(
+            "Worker shutdown completed | timed_out=%s | duration=%.3fs",
+            self.shutdown_timed_out,
+            time.perf_counter() - started,
+        )
+
+    def get_shutdown_status(self):
+        """Return the current worker shutdown state."""
+
+        return {
+            "shutting_down": self.shutting_down,
+            "completed": getattr(
+                self, "shutdown_completed", False
+            ),
+            "timed_out": getattr(
+                self, "shutdown_timed_out", False
+            ),
+            "remaining_tasks": len(self.tasks),
+            "running_sync_tasks": len(self.sync_running),
+        }
 
     def _handle_status_query(
         self, task_id, request_id, addr

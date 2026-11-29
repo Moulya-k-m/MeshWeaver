@@ -185,6 +185,82 @@ async def main():
         for key, value in metrics.items():
             print(f"{key}: {value}")
 
+
+        print("\n11. Shutdown Timeout Management")
+
+        timeout_worker_transport, timeout_worker = (
+            await start_worker(port=0)
+        )
+
+        timeout_port = (
+            timeout_worker_transport
+            .get_extra_info("sockname")[1]
+        )
+
+        timeout_client_transport, timeout_client = (
+            await start_client(port=timeout_port)
+        )
+
+        submission = None
+
+        try:
+            submission = asyncio.create_task(
+                timeout_client.submit(
+                    slow_square,
+                    10,
+                    timeout=3.0,
+                    retries=0,
+                )
+            )
+
+            for _ in range(200):
+                if timeout_worker.running > 0:
+                    break
+                await asyncio.sleep(0.005)
+            else:
+                raise RuntimeError("Task did not start")
+
+            print("Running tasks:", timeout_worker.running)
+            print("Shutdown grace period: 0.05 seconds")
+
+            await timeout_worker.shutdown(timeout=0.05)
+
+            try:
+                await submission
+            except RuntimeError as exc:
+                print("Expected cancellation:", exc)
+
+            print("\nShutdown status:")
+
+            for key, value in (
+                timeout_worker.get_shutdown_status().items()
+            ):
+                print(f"{key}: {value}")
+
+            print(
+                "Cancelled tasks:",
+                timeout_worker.cancelled_count,
+            )
+
+            print(
+                "Remaining queued tasks:",
+                len(timeout_worker.waiting),
+            )
+
+        finally:
+            await timeout_worker.shutdown(
+                cancel_pending=True
+            )
+
+            if submission is not None:
+                await asyncio.gather(
+                    submission,
+                    return_exceptions=True,
+                )
+
+            timeout_client_transport.close()
+            timeout_worker_transport.close()
+
         print("\n========== Demo Completed ==========\n")
 
     finally:
