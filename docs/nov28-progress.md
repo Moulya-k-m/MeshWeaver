@@ -1,4 +1,4 @@
-﻿# Day 18 - Graceful Shutdown Timeout Management
+# Day 18 - Graceful Shutdown Timeout Management
 
 ## Development Information
 
@@ -125,4 +125,3 @@ OK
 Successfully implemented graceful shutdown timeout management.
 All 80 automated tests passed, and the live UDP demonstration
 confirmed timeout-triggered cancellation and task cleanup.
-

@@ -10,8 +10,8 @@
 ![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python&logoColor=white)
 ![AsyncIO](https://img.shields.io/badge/AsyncIO-Asynchronous-purple)
 ![Protocol](https://img.shields.io/badge/Protocol-UDP-orange)
-![Tests](https://img.shields.io/badge/Tests-70_Passed-brightgreen)
-![Progress](https://img.shields.io/badge/Development-Day%2017-blue)
+![Tests](https://img.shields.io/badge/Tests-90_Passed-brightgreen)
+![Progress](https://img.shields.io/badge/Development-Day%2019-blue)
 ![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
 
 An asynchronous task execution broker designed to explore
@@ -105,6 +105,32 @@ flowchart TD
 
 ---
 
+
+### Multi-Worker Architecture
+
+```mermaid
+flowchart TD
+    A[Client Application] --> B[Worker Pool]
+    B --> C[Worker Registry]
+    C --> D[Explicit Health Checks]
+    D --> E[Round-Robin Scheduler]
+    E --> F[Worker 1]
+    E --> G[Worker 2]
+    E --> H[Worker 3]
+    F --> I[Task Results]
+    G --> I
+    H --> I
+    I --> J[Per-Worker Metrics]
+```
+
+The worker pool distributes new tasks among workers
+marked healthy by the latest health check.
+
+Each worker maintains independent task queues,
+execution limits, lifecycle records, and result caches.
+
+---
+
 ## ✨ Implemented Features
 
 | Feature | Status |
@@ -138,7 +164,13 @@ flowchart TD
 | Task owner validation | Completed |
 | Status query retries and timeouts | Completed |
 | Persistent task storage | Planned |
-| Multi-worker scheduling | Planned |
+| Shutdown timeout management | Completed |
+| Synchronous task protection | Completed |
+| Multi-worker scheduling | Completed |
+| Round-robin task distribution | Completed |
+| Worker availability checks | Completed |
+| Per-worker distribution metrics | Completed |
+| Safe worker pool closure | Completed |
 
 ---
 
@@ -159,7 +191,9 @@ MeshWeaver/
 │   ├── demo.py
 │   ├── logging_config.py
 │   ├── metrics.py
-│   └── task_state.py
+│   ├── task_state.py
+│   ├── worker_pool.py
+│   └── multi_worker_demo.py
 │
 ├── tests/
 │   ├── __init__.py
@@ -172,7 +206,9 @@ MeshWeaver/
 │   ├── test_cancellation.py
 │   ├── test_remote_cancellation.py
 │   ├── test_task_state.py
-│   └── test_status_query.py
+│   ├── test_status_query.py
+│   ├── test_shutdown_timeout.py
+│   └── test_worker_pool.py
 │
 ├── docs/
 │   ├── week1-progress.md
@@ -182,7 +218,9 @@ MeshWeaver/
 │   ├── nov24-progress.md
 │   ├── nov25-progress.md
 │   ├── nov26-progress.md
-│   └── nov27-progress.md
+│   ├── nov27-progress.md
+│   ├── nov28-progress.md
+│   └── nov29-progress.md
 │
 ├── .gitignore
 ├── requirements.txt
@@ -240,6 +278,70 @@ python -m meshweaver.demo
 
 ```powershell
 python -m unittest discover -s tests -v
+```
+
+---
+
+
+### 8. Run the multi-worker demonstration
+
+```powershell
+python -m meshweaver.multi_worker_demo
+```
+
+### 9. Worker pool usage
+
+Start two localhost workers and distribute tasks:
+
+```python
+import asyncio
+
+from meshweaver.broker import start_worker
+from meshweaver.worker_pool import WorkerPool
+
+
+def square(number):
+    return number * number
+
+
+async def main():
+    pool = WorkerPool()
+    workers = []
+
+    try:
+        for _ in range(2):
+            transport, worker = await start_worker(port=0)
+            workers.append(worker)
+
+            port = transport.get_extra_info("sockname")[1]
+            await pool.add_worker(port)
+
+        await pool.check_workers()
+
+        results = await asyncio.gather(
+            pool.submit(square, 5),
+            pool.submit(square, 10),
+            return_exceptions=True,
+        )
+
+        print(results)
+        print(pool.get_worker_stats())
+
+    finally:
+        try:
+            await pool.close()
+        finally:
+            for worker in workers:
+                await worker.shutdown(cancel_pending=True)
+
+
+asyncio.run(main())
+```
+
+Expected successful task results:
+
+```text
+[25, 100]
 ```
 
 ---
@@ -834,7 +936,7 @@ Queued tasks can also be cancelled before execution.
 ---
 
 
-<details open>
+<details>
 <summary><b>Day 17 - Remote Task Status Query and Reliability Improvements</b></summary>
 
 ### Date: 27 November 2026
@@ -935,6 +1037,233 @@ sequenceDiagram
 
 ---
 
+
+<details>
+<summary><b>Day 18 - Graceful Shutdown Timeout Management</b></summary>
+
+### Planned Date: 28 November 2026
+
+### Completion Date: 29 November 2026
+
+#### Tasks Completed
+
+- Implemented configurable shutdown grace periods.
+- Added positive and finite timeout validation.
+- Added timeout-triggered asynchronous task cancellation.
+- Implemented queued task cancellation.
+- Protected running synchronous tasks.
+- Added repeated and concurrent shutdown handling.
+- Protected shutdown execution from caller cancellation.
+- Added shutdown status reporting.
+- Improved structured shutdown logging.
+- Added 10 automated tests.
+- Verified the live UDP demonstration.
+
+#### Shutdown Workflow
+
+```mermaid
+flowchart TD
+    A[Shutdown Request] --> B[Stop Accepting New Tasks]
+    B --> C[Wait for Active Tasks]
+    C --> D{Grace Period Expired?}
+    D -->|No| E[Complete Tasks]
+    D -->|Yes| F[Request Async Cancellation]
+    F --> G[Wait for Protected Sync Tasks]
+    G --> H[Resource Cleanup]
+    E --> H
+    H --> I[Close UDP Transport]
+    I --> J[Shutdown Completed]
+```
+
+#### Files Created or Updated
+
+- `meshweaver/broker.py`
+- `meshweaver/demo.py`
+- `tests/test_shutdown_timeout.py`
+- `docs/nov28-progress.md`
+
+#### Automated Test Results
+
+| Test Scenario | Result |
+|---|---|
+| Initial shutdown status | Passed |
+| Shutdown without tasks | Passed |
+| Completion within timeout | Passed |
+| Running async timeout | Passed |
+| Queued task cancellation | Passed |
+| Synchronous task protection | Passed |
+| Invalid timeout validation | Passed |
+| Repeated shutdown | Passed |
+| Concurrent shutdown | Passed |
+| Shutdown caller cancellation | Passed |
+
+#### Regression Summary
+
+| Metric | Result |
+|---|---|
+| Previous tests | 70 |
+| New tests | 10 |
+| Total passed | 80 |
+| Failed | 0 |
+| Pass rate | 100% |
+| Execution time | 14.758 seconds |
+
+#### Live Demo Results
+
+| Parameter | Actual Result |
+|---|---|
+| Grace period | 0.05 seconds |
+| Shutdown duration | 0.056 seconds |
+| Shutdown completed | True |
+| Timed out | True |
+| Cancelled tasks | 1 |
+| Remaining tasks | 0 |
+| Remaining queued tasks | 0 |
+
+#### Limitations
+
+- The timeout is a grace period rather than a hard deadline.
+- Running synchronous threads are not forcibly cancelled.
+- Cancellation-resistant coroutines may delay shutdown.
+- Concurrent shutdown requests share the first configuration.
+
+**Implementation Commit:** `b3d00a5`
+
+**Status:** Completed
+
+</details>
+
+---
+
+<details open>
+<summary><b>Day 19 - Multi-Worker Support and Round-Robin Task Distribution</b></summary>
+
+### Date: 29 November 2026
+
+#### Tasks Completed
+
+- Implemented the WorkerPool class.
+- Added manual worker registration.
+- Prevented duplicate worker registration.
+- Added worker port validation.
+- Implemented concurrent health checks.
+- Implemented round-robin task scheduling.
+- Excluded unavailable workers after health checks.
+- Added concurrent task distribution.
+- Implemented per-worker statistics.
+- Added safe worker pool closure.
+- Protected pending tasks during pool closure.
+- Added 10 automated integration tests.
+- Created and verified the multi-worker demonstration.
+
+#### Task Distribution
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant P as Worker Pool
+    participant W1 as Worker 1
+    participant W2 as Worker 2
+    participant W3 as Worker 3
+    C->>P: Submit tasks
+    P->>W1: Task 1
+    P->>W2: Task 2
+    P->>W3: Task 3
+    W1-->>P: Result 1
+    W2-->>P: Result 2
+    W3-->>P: Result 3
+    P-->>C: Task results
+```
+
+#### Files Created
+
+- `meshweaver/worker_pool.py`
+- `meshweaver/multi_worker_demo.py`
+- `tests/test_worker_pool.py`
+- `docs/nov29-progress.md`
+
+#### Automated Test Results
+
+| Test Scenario | Result |
+|---|---|
+| Worker registration | Passed |
+| Duplicate worker registration | Passed |
+| Invalid worker ports | Passed |
+| Worker health checks | Passed |
+| Round-robin distribution | Passed |
+| Unavailable worker exclusion | Passed |
+| No registered workers | Passed |
+| No healthy workers | Passed |
+| Concurrent task distribution | Passed |
+| Worker pool closure | Passed |
+
+#### Regression Summary
+
+| Metric | Result |
+|---|---|
+| Previous tests | 80 |
+| New tests | 10 |
+| Total passed | 90 |
+| Failed | 0 |
+| Pass rate | 100% |
+| Execution time | 16.871 seconds |
+
+#### Live Demo Results
+
+Initial concurrent task results:
+
+```text
+[1, 4, 9, 16, 25, 36, 49, 64, 81]
+```
+
+After intentionally stopping Worker 1 and refreshing
+worker health, the remaining workers completed:
+
+```text
+[100, 121]
+```
+
+#### Final Worker Distribution
+
+| Worker | Assigned | Successful | Failed | Pending |
+|---|---:|---:|---:|---:|
+| Worker 1 | 3 | 3 | 0 | 0 |
+| Worker 2 | 4 | 4 | 0 | 0 |
+| Worker 3 | 4 | 4 | 0 | 0 |
+| **Total** | **11** | **11** | **0** | **0** |
+
+```mermaid
+pie showData
+    title Verified Task Distribution
+    "Worker 1" : 3
+    "Worker 2" : 4
+    "Worker 3" : 4
+```
+
+#### Resource Cleanup
+
+| Parameter | Result |
+|---|---|
+| Worker pool closed | True |
+| All workers stopped | True |
+| Pending tasks | 0 |
+| Live demonstration | Completed |
+
+#### Limitations
+
+- Manual worker registration is required.
+- Worker health is based on explicit health checks.
+- Automatic discovery and continuous monitoring are not implemented.
+- Automatic cross-worker failover is not implemented.
+- Pool-level cancellation and status routing remain planned.
+- The system remains a trusted localhost prototype.
+
+**Status:** Implementation and testing completed
+
+</details>
+
+---
+
 ## 📊 Automated Testing Progress
 
 | Date | Testing Module | New Tests | Total Passed |
@@ -949,19 +1278,21 @@ sequenceDiagram
 | Nov 25 | Remote Cancellation | 10 | 50 |
 | Nov 26 | Task Lifecycle and Metrics | 10 | 60 |
 | Nov 27 | Remote Status Query | 10 | 70 |
+| Nov 28 (completed Nov 29) | Shutdown Timeout | 10 | 80 |
+| Nov 29 | Multi-Worker Scheduling | 10 | 90 |
 
 ```mermaid
 xychart-beta
     title "Automated Testing Growth"
-    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27"]
-    y-axis "Passed Tests" 0 --> 70
-    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70]
+    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Day 18", "Day 19"]
+    y-axis "Passed Tests" 0 --> 100
+    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90]
 ```
 
 ### Latest Test Execution
 
 ```text
-Ran 70 tests in 12.960s
+Ran 90 tests in 16.871s
 
 OK
 ```
@@ -978,7 +1309,9 @@ OK
 | Remote Cancellation | 10 | Passed |
 | Task Lifecycle and Cancellation Metrics | 10 | Passed |
 | Remote Status Query | 10 | Passed |
-| **Total** | **70** | **Passed** |
+| Shutdown Timeout Management | 10 | Passed |
+| Multi-Worker Scheduling | 10 | Passed |
+| **Total** | **90** | **Passed** |
 
 ---
 
@@ -1008,9 +1341,19 @@ OK
 - [x] Task owner validation
 - [x] Status query retry and timeout handling
 - [x] Cancellation logging improvement
-- [ ] Shutdown timeout management
+- [x] Shutdown timeout management
+- [x] Synchronous task protection
+- [x] Concurrent shutdown handling
 - [ ] Persistent task storage
-- [ ] Multi-worker task scheduling
+- [x] Multi-worker task scheduling
+- [x] Round-robin task distribution
+- [x] Worker availability checks
+- [x] Worker distribution metrics
+- [x] Multi-worker integration testing
+- [ ] Automatic worker discovery
+- [ ] Continuous health monitoring
+- [ ] Load-aware scheduling
+- [ ] Pool-level cancellation and status routing
 - [ ] Extended integration testing
 - [ ] Final project documentation
 
@@ -1030,8 +1373,16 @@ OK
 - Cancellation timeout does not prove cancellation failed.
 - Running synchronous threads cannot be forcibly cancelled.
 - Async cancellation requires cooperative coroutines.
-- Shutdown may wait indefinitely for non-terminating tasks.
-- Multi-worker scheduling is not yet implemented.
+- Shutdown timeout is a grace period, not a strict deadline.
+- Non-terminating synchronous tasks or cancellation-resistant coroutines may delay shutdown.
+- Workers require manual registration.
+- Worker health reflects the latest explicit health check.
+- Heartbeat responses do not guarantee execution capacity.
+- Automatic worker discovery is not implemented.
+- Continuous health monitoring is not implemented.
+- Automatic cross-worker retry and failover are not implemented.
+- Pool-level cancellation and status routing are not implemented.
+- Pool failure metrics include client-side cancellation and submission errors.
 - Production-level security and authentication are not implemented.
 
 ---
@@ -1046,6 +1397,8 @@ OK
 - [November 25 Progress](docs/nov25-progress.md)
 - [November 26 Progress](docs/nov26-progress.md)
 - [November 27 Progress](docs/nov27-progress.md)
+- [November 28 Progress](docs/nov28-progress.md)
+- [November 29 Progress](docs/nov29-progress.md)
 
 ---
 
@@ -1059,8 +1412,8 @@ OK
 | Project | MeshWeaver |
 | Domain | Distributed Systems & Edge Computing |
 | Development Branch | Ameesha |
-| Latest Development Day | Day 17 |
-| Automated Tests Passed | 70 |
+| Latest Development Day | Day 19 |
+| Automated Tests Passed | 90 |
 
 ### Contributions
 
@@ -1087,6 +1440,6 @@ Python Development Internship.
 
 **Project Status: Active Development**
 
-**Last Updated: 27 November 2026**
+**Last Updated: 29 November 2026**
 
 </div>
