@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import math
 
 from meshweaver.broker import start_client
 
@@ -16,6 +17,15 @@ class WorkerPool:
         self.cursor = 0
         self.closed = False
         self.lock = asyncio.Lock()
+
+        self.monitor_task = None
+        self.monitor_interval = None
+        self.monitor_timeout = None
+        self.monitor_cycles = 0
+        self.monitor_errors = 0
+        self.unavailable_events = 0
+        self.recovery_events = 0
+        self.last_health_check = None
 
     async def add_worker(self, port):
         """Register a worker connection."""
@@ -53,6 +63,47 @@ class WorkerPool:
 
             return True
 
+
+    async def _refresh_worker_health(
+        self, port, entry, timeout
+    ):
+        """Refresh worker health and reconnect when safe."""
+
+        pending = (
+            entry["assigned"]
+            - entry["successful"]
+            - entry["failed"]
+        )
+
+        if entry["healthy"] is False and pending == 0:
+            try:
+                transport, client = await start_client(
+                    port=port
+                )
+
+                old_transport = entry["transport"]
+
+                entry["transport"] = transport
+                entry["client"] = client
+
+                old_transport.close()
+
+                logger.debug(
+                    "Worker client refreshed | port=%s",
+                    port,
+                )
+
+            except Exception:
+                logger.warning(
+                    "Worker reconnection failed | port=%s",
+                    port,
+                )
+                return False
+
+        return await entry["client"].check_health(
+            timeout=timeout
+        )
+
     async def check_workers(self, timeout=1.0):
         """Check availability of all registered workers."""
 
@@ -64,10 +115,8 @@ class WorkerPool:
 
             results = await asyncio.gather(
                 *(
-                    entry["client"].check_health(
-                        timeout=timeout
-                    )
-                    for _, entry in entries
+                    self._refresh_worker_health(port, entry, timeout)
+                    for port, entry in entries
                 ),
                 return_exceptions=True,
             )
@@ -77,10 +126,180 @@ class WorkerPool:
             for (port, entry), result in zip(
                 entries, results
             ):
-                entry["healthy"] = result is True
-                health[port] = entry["healthy"]
+                previous = entry["healthy"]
+                current = result is True
+
+                entry["healthy"] = current
+                health[port] = current
+
+                if previous is not False and current is False:
+                    self.unavailable_events += 1
+
+                    logger.warning(
+                        "Worker unavailable | port=%s",
+                        port,
+                    )
+
+                elif previous is False and current is True:
+                    self.recovery_events += 1
+
+                    logger.info(
+                        "Worker recovered | port=%s",
+                        port,
+                    )
+
+                elif previous is None and current is True:
+                    logger.info(
+                        "Worker healthy | port=%s",
+                        port,
+                    )
+
+            self.last_health_check = (
+                asyncio.get_running_loop().time()
+            )
 
             return health
+
+
+    @staticmethod
+    def _validate_monitor_value(value, name):
+        """Validate monitoring configuration."""
+
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value <= 0
+        ):
+            raise ValueError(
+                f"{name} must be a positive finite number"
+            )
+
+    async def start_monitoring(
+        self, interval=1.0, timeout=0.5
+    ):
+        """Start periodic background health checks."""
+
+        self._validate_monitor_value(
+            interval, "Monitoring interval"
+        )
+
+        self._validate_monitor_value(
+            timeout, "Health check timeout"
+        )
+
+        async with self.lock:
+            if self.closed:
+                raise RuntimeError("Worker pool is closed")
+
+            if (
+                self.monitor_task is not None
+                and not self.monitor_task.done()
+            ):
+                return False
+
+            self.monitor_interval = interval
+            self.monitor_timeout = timeout
+
+            self.monitor_task = asyncio.create_task(
+                self._monitor_loop(interval, timeout)
+            )
+
+            logger.info(
+                "Worker monitoring started | "
+                "interval=%s | timeout=%s",
+                interval,
+                timeout,
+            )
+
+            return True
+
+    async def _monitor_loop(self, interval, timeout):
+        """Continuously refresh registered worker health."""
+
+        try:
+            while not self.closed:
+                try:
+                    await self.check_workers(
+                        timeout=timeout
+                    )
+
+                    self.monitor_cycles += 1
+
+                except asyncio.CancelledError:
+                    raise
+
+                except Exception:
+                    if self.closed:
+                        break
+
+                    self.monitor_errors += 1
+
+                    logger.exception(
+                        "Worker monitoring cycle failed"
+                    )
+
+                await asyncio.sleep(interval)
+
+        finally:
+            logger.info(
+                "Worker monitoring loop stopped"
+            )
+
+    async def stop_monitoring(self):
+        """Cancel and await the background monitor."""
+
+        async with self.lock:
+            task = self.monitor_task
+
+            if task is None:
+                return False
+
+            if not task.done():
+                task.cancel()
+
+            await asyncio.gather(
+                task,
+                return_exceptions=True,
+            )
+
+            self.monitor_task = None
+
+            logger.info("Worker monitoring stopped")
+
+            return True
+
+    def get_monitoring_status(self):
+        """Return monitoring state and health statistics."""
+
+        active = (
+            self.monitor_task is not None
+            and not self.monitor_task.done()
+        )
+
+        return {
+            "active": active,
+            "interval": self.monitor_interval,
+            "timeout": self.monitor_timeout,
+            "cycles": self.monitor_cycles,
+            "errors": self.monitor_errors,
+            "registered_workers": len(self.workers),
+            "healthy_workers": sum(
+                entry["healthy"] is True
+                for entry in self.workers.values()
+            ),
+            "unavailable_workers": sum(
+                entry["healthy"] is False
+                for entry in self.workers.values()
+            ),
+            "unchecked_workers": sum(
+                entry["healthy"] is None
+                for entry in self.workers.values()
+            ),
+            "unavailable_events": self.unavailable_events,
+            "recovery_events": self.recovery_events,
+            "last_health_check": self.last_health_check,
+        }
 
     async def submit(
         self, function, *args,
@@ -175,6 +394,23 @@ class WorkerPool:
                 )
 
             self.closed = True
+
+            task = self.monitor_task
+
+            if task is not None:
+                if not task.done():
+                    task.cancel()
+
+                await asyncio.gather(
+                    task,
+                    return_exceptions=True,
+                )
+
+                self.monitor_task = None
+
+                logger.info(
+                    "Background monitoring cleaned up"
+                )
 
             for entry in self.workers.values():
                 entry["transport"].close()

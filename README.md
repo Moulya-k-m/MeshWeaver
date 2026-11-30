@@ -10,8 +10,8 @@
 ![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python&logoColor=white)
 ![AsyncIO](https://img.shields.io/badge/AsyncIO-Asynchronous-purple)
 ![Protocol](https://img.shields.io/badge/Protocol-UDP-orange)
-![Tests](https://img.shields.io/badge/Tests-90_Passed-brightgreen)
-![Progress](https://img.shields.io/badge/Development-Day%2019-blue)
+![Tests](https://img.shields.io/badge/Tests-100_Passed-brightgreen)
+![Progress](https://img.shields.io/badge/Development-Day%2020-blue)
 ![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
 
 An asynchronous task execution broker designed to explore
@@ -193,7 +193,8 @@ MeshWeaver/
 │   ├── metrics.py
 │   ├── task_state.py
 │   ├── worker_pool.py
-│   └── multi_worker_demo.py
+│   ├── multi_worker_demo.py
+│   └── monitoring_demo.py
 │
 ├── tests/
 │   ├── __init__.py
@@ -208,7 +209,8 @@ MeshWeaver/
 │   ├── test_task_state.py
 │   ├── test_status_query.py
 │   ├── test_shutdown_timeout.py
-│   └── test_worker_pool.py
+│   ├── test_worker_pool.py
+│   └── test_worker_monitoring.py
 │
 ├── docs/
 │   ├── week1-progress.md
@@ -220,7 +222,8 @@ MeshWeaver/
 │   ├── nov26-progress.md
 │   ├── nov27-progress.md
 │   ├── nov28-progress.md
-│   └── nov29-progress.md
+│   ├── nov29-progress.md
+│   └── nov30-progress.md
 │
 ├── .gitignore
 ├── requirements.txt
@@ -1135,7 +1138,7 @@ flowchart TD
 
 ---
 
-<details open>
+<details>
 <summary><b>Day 19 - Multi-Worker Support and Round-Robin Task Distribution</b></summary>
 
 ### Date: 29 November 2026
@@ -1264,6 +1267,262 @@ pie showData
 
 ---
 
+
+<details open>
+<summary><b>Day 20 - Automatic Worker Health Monitoring and Recovery</b></summary>
+
+### Date: 30 November 2026
+
+#### Tasks Completed
+
+- Implemented automatic periodic worker health checks.
+- Added configurable monitoring interval and timeout.
+- Implemented background monitoring using AsyncIO.
+- Added automatic unavailable worker detection.
+- Implemented client connection refresh.
+- Added recovered worker reintegration.
+- Preserved round-robin task scheduling.
+- Added duplicate monitoring prevention.
+- Implemented monitoring configuration validation.
+- Added worker health transition logging.
+- Added monitoring lifecycle statistics.
+- Implemented safe monitoring cleanup.
+- Preserved pending task protection.
+- Added 10 automated monitoring tests.
+- Fixed the initial worker recovery defect.
+- Verified the complete monitoring demonstration.
+
+#### Monitoring Architecture
+
+```mermaid
+flowchart TD
+    A[Worker Pool] --> B[Background Health Monitor]
+    B --> C[Periodic Heartbeat]
+    C --> D{Worker Responding?}
+    D -->|Yes| E[Healthy Worker]
+    D -->|No| F[Unavailable Worker]
+    F --> G[Exclude From Scheduling]
+    G --> H{Pending Tasks?}
+    H -->|Yes| C
+    H -->|No| I[Refresh Client Connection]
+    I --> C
+    E --> J[Round Robin Scheduler]
+    J --> K[Task Execution]
+    K --> L[Return Results]
+```
+
+#### Worker Recovery Sequence
+
+```mermaid
+sequenceDiagram
+    participant P as Worker Pool
+    participant M as Health Monitor
+    participant W as Worker
+    P->>M: Start monitoring
+    M->>W: Heartbeat
+    W-->>M: Pong
+    M->>P: Healthy
+    Note over W: Worker shutdown
+    M->>W: Heartbeat
+    Note over M: Timeout
+    M->>P: Worker unavailable
+    Note over W: External worker restart
+    M->>M: Refresh client connection
+    M->>W: Heartbeat
+    W-->>M: Pong
+    M->>P: Worker recovered
+    P->>W: Resume task distribution
+```
+
+#### Monitoring APIs
+
+| Method | Purpose |
+|---|---|
+| start_monitoring() | Start automatic monitoring |
+| stop_monitoring() | Stop background monitoring |
+| check_workers() | Refresh worker health |
+| get_monitoring_status() | Retrieve monitoring statistics |
+| close() | Clean up pool resources |
+
+#### Configuration
+
+| Parameter | Default Value |
+|---|---|
+| Monitoring interval | 1.0 second |
+| Health check timeout | 0.5 seconds |
+| Scheduling | Round Robin |
+| Transport | UDP |
+
+#### Defect Resolution
+
+The initial worker recovery test failed because the
+restarted worker was not detected through the existing
+client connection.
+
+Client connection refresh was implemented for unavailable
+workers with no pending tasks.
+
+The original recovery test was retained and passed after
+the implementation fix.
+
+The exact underlying UDP transport failure mechanism
+has not been independently confirmed.
+
+#### Files Created or Updated
+
+- `meshweaver/worker_pool.py`
+- `meshweaver/monitoring_demo.py`
+- `tests/test_worker_monitoring.py`
+- `docs/nov30-progress.md`
+
+#### Automated Test Results
+
+| Test Scenario | Result |
+|---|---|
+| Initial monitoring status | Passed |
+| Start monitoring | Passed |
+| Duplicate monitoring prevention | Passed |
+| Invalid monitoring configuration | Passed |
+| Periodic health checks | Passed |
+| Automatic unavailable worker detection | Passed |
+| Automatic worker recovery | Passed |
+| Stop and restart monitoring | Passed |
+| Monitoring cleanup during closure | Passed |
+| Pending task protection | Passed |
+
+#### Regression Summary
+
+| Metric | Result |
+|---|---|
+| Previous tests | 90 |
+| New tests | 10 |
+| Total passed | 100 |
+| Failed | 0 |
+| Pass rate | 100% |
+| Execution time | 20.674 seconds |
+
+#### Live Demonstration
+
+```bash
+python -m meshweaver.monitoring_demo
+```
+
+Initial task results:
+
+```text
+[1, 4, 9, 16, 25, 36]
+```
+
+Results during worker unavailability:
+
+```text
+[49, 64]
+```
+
+Results after worker recovery:
+
+```text
+[81, 100, 121]
+```
+
+#### Worker Health Transitions
+
+| Stage | Healthy | Unavailable |
+|---|---:|---:|
+| Initial monitoring | 3 | 0 |
+| Worker failure | 2 | 1 |
+| Worker recovery | 3 | 0 |
+
+```mermaid
+xychart-beta
+    title "Worker Health and Recovery"
+    x-axis ["Initial", "Failure", "Recovery"]
+    y-axis "Healthy Workers" 0 --> 3
+    bar [3, 2, 3]
+```
+
+#### Final Worker Statistics
+
+| Worker | Assigned | Successful | Failed | Pending |
+|---|---:|---:|---:|---:|
+| Worker 1 | 3 | 3 | 0 | 0 |
+| Worker 2 | 4 | 4 | 0 | 0 |
+| Worker 3 | 4 | 4 | 0 | 0 |
+| **Total** | **11** | **11** | **0** | **0** |
+
+```mermaid
+pie showData
+    title Successful Task Distribution
+    "Worker 1" : 3
+    "Worker 2" : 4
+    "Worker 3" : 4
+```
+
+#### Monitoring and Cleanup Results
+
+| Parameter | Actual Result |
+|---|---|
+| Unavailable events | 1 |
+| Recovery events | 1 |
+| Monitoring errors | 0 |
+| Successful tasks | 11 |
+| Pending tasks | 0 |
+| Monitoring active after stop | False |
+| Worker pool closed | True |
+| All workers stopped | True |
+
+#### Limitations
+
+- Manual worker registration is required.
+- Worker restart is performed externally.
+- Heartbeat responses do not guarantee task readiness.
+- Failed tasks are not automatically recovered.
+- Reconnection backoff is not yet implemented.
+- The system remains a trusted localhost prototype.
+
+**Status:** Implementation and testing completed
+
+</details>
+
+---
+
+
+## Automatic Worker Health Monitoring
+
+MeshWeaver supports automatic worker health monitoring,
+unavailable worker detection, client reconnection,
+and recovered worker reintegration.
+
+### Run Monitoring Demo
+
+```bash
+python -m meshweaver.monitoring_demo
+```
+
+### Monitoring API Usage
+
+```python
+await pool.start_monitoring(
+    interval=1.0,
+    timeout=0.5,
+)
+
+print(pool.get_monitoring_status())
+
+await pool.stop_monitoring()
+```
+
+Register workers and wait for successful health checks
+before submitting tasks.
+
+Unavailable workers are excluded from task scheduling.
+Recovered workers automatically become eligible again.
+
+Worker processes must be restarted externally.
+Previously failed tasks are not automatically replayed.
+
+---
+
 ## 📊 Automated Testing Progress
 
 | Date | Testing Module | New Tests | Total Passed |
@@ -1280,19 +1539,20 @@ pie showData
 | Nov 27 | Remote Status Query | 10 | 70 |
 | Nov 28 (completed Nov 29) | Shutdown Timeout | 10 | 80 |
 | Nov 29 | Multi-Worker Scheduling | 10 | 90 |
+| Nov 30 | Automatic Worker Monitoring | 10 | 100 |
 
 ```mermaid
 xychart-beta
     title "Automated Testing Growth"
-    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Day 18", "Day 19"]
+    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30"]
     y-axis "Passed Tests" 0 --> 100
-    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90]
+    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100]
 ```
 
 ### Latest Test Execution
 
 ```text
-Ran 90 tests in 16.871s
+Ran 100 tests in 20.674s
 
 OK
 ```
@@ -1311,7 +1571,8 @@ OK
 | Remote Status Query | 10 | Passed |
 | Shutdown Timeout Management | 10 | Passed |
 | Multi-Worker Scheduling | 10 | Passed |
-| **Total** | **90** | **Passed** |
+| Automatic Worker Monitoring | 10 | Passed |
+| **Total** | **100** | **Passed** |
 
 ---
 
@@ -1351,7 +1612,15 @@ OK
 - [x] Worker distribution metrics
 - [x] Multi-worker integration testing
 - [ ] Automatic worker discovery
-- [ ] Continuous health monitoring
+- [x] Continuous health monitoring
+- [x] Automatic unavailable worker detection
+- [x] Client connection refresh
+- [x] Recovered worker reintegration
+- [x] Monitoring lifecycle management
+- [x] Background monitoring cleanup
+- [x] 100 automated tests milestone
+- [ ] Exponential reconnection backoff
+- [ ] Consecutive failure thresholds
 - [ ] Load-aware scheduling
 - [ ] Pool-level cancellation and status routing
 - [ ] Extended integration testing
@@ -1376,10 +1645,14 @@ OK
 - Shutdown timeout is a grace period, not a strict deadline.
 - Non-terminating synchronous tasks or cancellation-resistant coroutines may delay shutdown.
 - Workers require manual registration.
-- Worker health reflects the latest explicit health check.
+- Worker health reflects the latest completed health check.
 - Heartbeat responses do not guarantee execution capacity.
 - Automatic worker discovery is not implemented.
-- Continuous health monitoring is not implemented.
+- Workers must be restarted externally.
+- Reconnection may occur repeatedly during extended outages.
+- Client reconnection can change endpoint identity.
+- Health checks may temporarily delay task scheduling.
+- Automatic recovery does not restore previously failed tasks.
 - Automatic cross-worker retry and failover are not implemented.
 - Pool-level cancellation and status routing are not implemented.
 - Pool failure metrics include client-side cancellation and submission errors.
@@ -1399,6 +1672,7 @@ OK
 - [November 27 Progress](docs/nov27-progress.md)
 - [November 28 Progress](docs/nov28-progress.md)
 - [November 29 Progress](docs/nov29-progress.md)
+- [November 30 Progress](docs/nov30-progress.md)
 
 ---
 
@@ -1412,8 +1686,8 @@ OK
 | Project | MeshWeaver |
 | Domain | Distributed Systems & Edge Computing |
 | Development Branch | Ameesha |
-| Latest Development Day | Day 19 |
-| Automated Tests Passed | 90 |
+| Latest Development Day | Day 20 |
+| Automated Tests Passed | 100 |
 
 ### Contributions
 
@@ -1440,6 +1714,6 @@ Python Development Internship.
 
 **Project Status: Active Development**
 
-**Last Updated: 29 November 2026**
+**Last Updated: 30 November 2026**
 
 </div>
