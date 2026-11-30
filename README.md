@@ -5,7 +5,7 @@
 
 MeshWeaver is a decentralized peer-to-peer asynchronous task broker built using Python. It explores distributed communication, peer discovery, resource monitoring, intelligent scheduling, remote task execution, and node reliability without depending on centralized message brokers such as Redis or RabbitMQ.
 
-> **Project Status:** Active Development — Day 20
+> **Project Status:** Active Development — Day 21
 
 ---
 
@@ -20,7 +20,8 @@ The project focuses on:
 - Resource monitoring and asynchronous gossip.
 - Resource-aware and reliability-aware scheduling.
 - Remote task execution and local fallback.
-- Task tracking, analytics, and node reliability.
+- Persistent task execution tracking and analytics.
+- Node reliability monitoring.
 - Failure detection and recovery.
 
 Components are developed incrementally and validated through automated tests and integration experiments.
@@ -53,15 +54,17 @@ flowchart TD
     C --> D[Resource Monitoring]
     D --> E[Resource Gossip]
     E --> F[Reliability-Aware Scheduler]
-    F --> G[Task Dispatcher]
-    G --> H[Remote Executor]
-    G --> I[Local Fallback]
-    H --> J[Task Execution]
-    I --> J
-    J --> K[Execution Tracking]
-    K --> L[Persistent History]
-    L --> M[Task Analytics]
-    L --> N[Node Reliability]
+    F --> G[Scheduler Integration]
+    G --> H[Task Dispatcher]
+    H --> I[Remote Executor]
+    H --> J[Local Fallback]
+    I --> K[Task Execution]
+    J --> K
+    K --> L[Execution Tracking]
+    L --> M[Persistent History]
+    M --> N[Task Analytics]
+    M --> O[Node Reliability]
+    O --> F
 ```
 
 ---
@@ -83,15 +86,17 @@ flowchart TD
 | Three-node integration testing | Completed |
 | Routing decision logging | Completed |
 | Failed-forwarding local fallback | Completed |
-| Task execution tracking | Implemented |
-| Persistent execution history | Implemented |
-| Task analytics | Implemented |
-| Node reliability monitoring | Implemented |
-| Reliability-aware scheduling | Implemented |
+| Task execution tracking | Completed |
+| Persistent execution history | Completed |
+| Task analytics | Completed |
+| Node reliability monitoring | Completed |
+| Reliability-aware scheduling | Completed |
 | Scheduler-to-dispatcher integration | Completed |
 | Remote task execution | Verified |
 | Local execution fallback | Verified |
-| Execution tracking in distributed dispatch | Upcoming |
+| Execution tracking in distributed dispatch | Completed |
+| Unified coordinator integration | Completed |
+| Historical reliability refresh | Implemented |
 | Task failure recovery and reassignment | Upcoming |
 | Larger-scale cluster stress testing | Upcoming |
 
@@ -102,40 +107,51 @@ flowchart TD
 ```text
 MeshWeaver/
 │
-├── day1_wk1/              # UDP communication
-├── day2_wk1/              # TCP communication and framing
-├── day3_wk1/              # Peer management and discovery
-├── day4_wk1/              # Resource monitoring and scheduling
-├── day5_wk1/              # Gossip, security, journal and dashboard
-├── day6_wk1/              # Recovery and journal integrity
-├── day7_wk1/              # Serialization and remote execution
+├── day1_wk1/                 # UDP communication
+├── day2_wk1/                 # TCP communication and framing
+├── day3_wk1/                 # Peer management and discovery
+├── day4_wk1/                 # Resource monitoring and scheduling
+├── day5_wk1/                 # Gossip, security, journal and dashboard
+├── day6_wk1/                 # Recovery and journal integrity
+├── day7_wk1/                 # Serialization and remote execution
 │
-├── day8_wk2/              # Node identity and peer information
-├── day9_wk2/              # Routing table
-├── day10_wk2/             # Bootstrap and peer discovery
-├── day11_wk2/             # FIND_NODE and lookup manager
-├── day12_day13_wk2/       # Resource gossip documentation
-├── day14_wk2/             # Three-node integration
+├── day8_wk2/                 # Node identity and peer information
+├── day9_wk2/                 # Routing table
+├── day10_wk2/                # Bootstrap and peer discovery
+├── day11_wk2/                # FIND_NODE and lookup manager
+├── day12_day13_wk2/          # Resource gossip documentation
+├── day14_wk2/                # Three-node integration
 │
-├── day15_wk3/             # Routing reliability
-├── day16_wk3/             # Execution tracking
-├── day17_wk3/             # Task analytics
-├── day18_wk3/             # Node reliability
-├── day19_wk3/             # Reliability-aware scheduling
+├── day15_wk3/                 # Routing reliability
+├── day16_wk3/                 # Execution tracking
+├── day17_wk3/                 # Task analytics
+├── day18_wk3/                 # Node reliability
+├── day19_wk3/                 # Reliability-aware scheduling
 │
-├── day20_wk4/             # Scheduler integration and task dispatch
+├── day20_wk4/                 # Scheduler integration and task dispatch
 │   ├── scheduler_integration.py
 │   ├── task_dispatcher.py
 │   ├── remote_executor.py
 │   ├── test_task_dispatcher.py
 │   └── README.md
 │
+├── day21_wk4/                 # Execution tracking and coordinator
+│   ├── coordinator.py
+│   ├── test_coordinator.py
+│   └── test_execution_tracking.py
+│
 ├── .gitignore
 ├── README.md
 └── requirements.txt
 ```
 
+**Additional modified components:**
+
+- `day16_wk3/execution_tracker.py` — extended execution event tracking.
+- `day20_wk4/task_dispatcher.py` — integrated persistent execution tracking.
+
 ---
+
 ## 🚀 Installation and Setup
 
 ### 1. Clone the repository
@@ -178,21 +194,35 @@ pip install -r requirements.txt
 ### Latest Milestones
 
 **Day 18 – Node Reliability Monitoring**
+
 - Historical success-rate calculation.
 - Node health classification.
 - Reliability reports and ranking.
 
 **Day 19 – Reliability-Aware Scheduling**
+
 - Weighted scheduling using reliability, CPU, RAM and execution performance.
 - Dead-node and stale-report exclusion.
 - Explainable node selection.
 
 **Day 20 – Live Scheduler Integration and Remote Task Dispatch**
+
 - Connected reliability-aware scheduling to peer information.
 - Added fresh resource-report validation.
 - Implemented task dispatching and remote execution.
 - Added local fallback when no eligible remote node is available.
 - Verified remote execution and the integrated dispatch pipeline.
+
+**Day 21 – Execution Tracking and Coordinator Integration**
+
+- Integrated `ExecutionTracker` with `TaskDispatcher`.
+- Added tracking for task submission, assignment, completion and failure.
+- Recorded execution duration and execution mode.
+- Added persistent execution history using JSONL.
+- Implemented `MeshWeaverCoordinator` to connect scheduling, dispatching and reliability tracking.
+- Connected historical execution information with node reliability analysis.
+- Added coordinator and execution tracking integration tests.
+- Verified execution history persistence across restarts.
 
 ---
 
@@ -203,15 +233,28 @@ Run individual test suites:
 ```powershell
 python -m pytest day19_wk3 -v
 python -m pytest day20_wk4 -v
+python -m pytest day21_wk4 -v
 ```
 
-**Latest regression verification:**
-- 84 automated tests passed across individual day folders.
-- Day 14 real-cluster integration test passed.
-- Day 20 remote execution, integrated dispatch and local fallback were manually verified.
-- Day 2 multi-client communication demo passed.
+Run the complete project test suite:
 
-Tests were executed in separate folder-level runs to avoid legacy module-name and import conflicts.
+```powershell
+python -m pytest -v
+```
+
+### Latest Testing Results
+
+<badge color="success">94 tests passed</badge>
+
+- Day 21 automated tests: 10 passed.
+- Day 16, Day 18, Day 19, Day 20 and Day 21 regression tests: 43 passed.
+- Complete project regression suite: 94 passed.
+- Day 14 real-cluster integration test: previously verified.
+- Day 20 remote execution, integrated dispatch and local fallback: manually verified.
+
+All 94 tests passed successfully in the latest full regression run.
+
+Tests were executed using the project's Python virtual environment.
 
 ---
 
@@ -227,7 +270,8 @@ Tests were executed in separate folder-level runs to avoid legacy module-name an
 - [x] Task analytics and node reliability
 - [x] Reliability-aware scheduling
 - [x] Scheduler integration and remote task dispatch
-- [ ] Integrate execution tracking with distributed task processing
+- [x] Integrate execution tracking with distributed task processing
+- [x] Introduce unified coordinator integration
 - [ ] Implement task failure recovery and reassignment
 - [ ] Validate scheduling across multiple live nodes
 - [ ] Perform larger-scale stress testing
@@ -245,7 +289,7 @@ Tests were executed in separate folder-level runs to avoid legacy module-name an
 | Language | Python |
 | Architecture | Peer-to-Peer |
 | Development Branch | Navya |
-| Latest Development | Day 20 |
+| Latest Development | Day 21 |
 | Repository | [MeshWeaver on GitHub](https://github.com/Moulya-k-m/MeshWeaver) |
 
 ---
@@ -260,6 +304,6 @@ Developed as part of the Infotact Solutions internship project.
 
 **Project Status: Active Development**
 
-**Latest Milestone: Day 20**
+**Latest Milestone: Day 21**
 
 </div>
