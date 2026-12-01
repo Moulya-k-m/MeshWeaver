@@ -1621,7 +1621,7 @@ OK
 - [x] 100 automated tests milestone
 - [ ] Exponential reconnection backoff
 - [ ] Consecutive failure thresholds
-- [ ] Load-aware scheduling
+- [x] Load-aware scheduling
 - [ ] Pool-level cancellation and status routing
 - [ ] Extended integration testing
 - [ ] Final project documentation

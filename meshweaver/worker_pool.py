@@ -10,9 +10,16 @@ logger = logging.getLogger(__name__)
 
 
 class WorkerPool:
-    """Manage localhost workers using round-robin scheduling."""
+    """Manage localhost workers using configurable scheduling."""
 
-    def __init__(self):
+    SUPPORTED_STRATEGIES = (
+        "round_robin",
+        "least_loaded",
+    )
+
+    def __init__(self, strategy="round_robin"):
+        self._validate_strategy(strategy)
+        self.strategy = strategy
         self.workers = {}
         self.cursor = 0
         self.closed = False
@@ -301,6 +308,139 @@ class WorkerPool:
             "last_health_check": self.last_health_check,
         }
 
+
+    @classmethod
+    def _validate_strategy(cls, strategy):
+        """Validate the requested scheduling strategy."""
+
+        if (
+            not isinstance(strategy, str)
+            or strategy not in cls.SUPPORTED_STRATEGIES
+        ):
+            raise ValueError(
+                "Unsupported scheduling strategy"
+            )
+
+    async def set_scheduling_strategy(self, strategy):
+        """Change the scheduling strategy safely."""
+
+        self._validate_strategy(strategy)
+
+        async with self.lock:
+            if self.closed:
+                raise RuntimeError("Worker pool is closed")
+
+            if self.strategy == strategy:
+                return False
+
+            previous = self.strategy
+            self.strategy = strategy
+
+            logger.info(
+                "Scheduling strategy changed | "
+                "previous=%s | current=%s",
+                previous,
+                strategy,
+            )
+
+            return True
+
+    @staticmethod
+    def _pending_tasks(entry):
+        """Calculate the local pending workload."""
+
+        return (
+            entry["assigned"]
+            - entry["successful"]
+            - entry["failed"]
+        )
+
+    def _select_worker(self):
+        """Select a healthy worker using the active strategy."""
+
+        ports = list(self.workers)
+
+        if not ports:
+            raise RuntimeError("No workers registered")
+
+        healthy_ports = [
+            port
+            for port in ports
+            if self.workers[port]["healthy"] is True
+        ]
+
+        if not healthy_ports:
+            raise RuntimeError(
+                "No healthy workers available"
+            )
+
+        minimum_load = None
+
+        if self.strategy == "least_loaded":
+            minimum_load = min(
+                self._pending_tasks(self.workers[port])
+                for port in healthy_ports
+            )
+
+        for _ in range(len(ports)):
+            index = self.cursor % len(ports)
+            self.cursor = (index + 1) % len(ports)
+
+            port = ports[index]
+            entry = self.workers[port]
+
+            if entry["healthy"] is not True:
+                continue
+
+            if (
+                minimum_load is not None
+                and self._pending_tasks(entry) != minimum_load
+            ):
+                continue
+
+            return port, entry
+
+        raise RuntimeError(
+            "No eligible workers available"
+        )
+
+    def get_scheduling_status(self):
+        """Return scheduling strategy and workload statistics."""
+
+        healthy_entries = [
+            entry
+            for entry in self.workers.values()
+            if entry["healthy"] is True
+        ]
+
+        workloads = [
+            self._pending_tasks(entry)
+            for entry in healthy_entries
+        ]
+
+        return {
+            "strategy": self.strategy,
+            "supported_strategies": list(
+                self.SUPPORTED_STRATEGIES
+            ),
+            "registered_workers": len(self.workers),
+            "healthy_workers": len(healthy_entries),
+            "total_pending": sum(
+                self._pending_tasks(entry)
+                for entry in self.workers.values()
+            ),
+            "minimum_healthy_load": (
+                min(workloads) if workloads else None
+            ),
+            "maximum_healthy_load": (
+                max(workloads) if workloads else None
+            ),
+            "worker_loads": {
+                port: self._pending_tasks(entry)
+                for port, entry in self.workers.items()
+            },
+        }
+
     async def submit(
         self, function, *args,
         timeout=2.0, retries=2, **kwargs
@@ -311,36 +451,14 @@ class WorkerPool:
             if self.closed:
                 raise RuntimeError("Worker pool is closed")
 
-            ports = list(self.workers)
-
-            if not ports:
-                raise RuntimeError(
-                    "No workers registered"
-                )
-
-            selected = None
-
-            for _ in range(len(ports)):
-                index = self.cursor % len(ports)
-                self.cursor = (index + 1) % len(ports)
-
-                port = ports[index]
-                entry = self.workers[port]
-
-                if entry["healthy"] is True:
-                    selected = (port, entry)
-                    break
-
-            if selected is None:
-                raise RuntimeError(
-                    "No healthy workers available"
-                )
-
-            port, entry = selected
+            port, entry = self._select_worker()
+            strategy = self.strategy
             entry["assigned"] += 1
 
         logger.info(
-            "Task assigned | worker_port=%s", port
+            "Task assigned | worker_port=%s | strategy=%s",
+            port,
+            strategy,
         )
 
         try:
