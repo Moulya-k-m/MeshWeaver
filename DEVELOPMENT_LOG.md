@@ -337,3 +337,48 @@ Implemented the initial Kademlia-inspired Distributed Hash Table (DHT) for MeshW
 
 ### Outcome
  Successfully implemented and tested the initial DHT functionality, establishing the foundation for decentralized peer discovery in MeshWeaver.
+
+
+---
+
+## Week 3 – Resource-Aware Task Scheduling and Heartbeat Monitoring
+
+### Objective
+
+Implement resource-aware task scheduling, peer load monitoring, and heartbeat-based peer availability detection in the MeshWeaver network.
+
+### Work Completed
+
+- Implemented system resource monitoring using `psutil` to collect CPU and memory utilization.
+- Created a resource monitoring module in `meshweaver/resources.py`.
+- Implemented a scheduler to maintain peer resource information and select the least-loaded available peer.
+- Integrated resource monitoring and periodic resource updates into MeshNode.
+- Implemented TCP-based resource sharing between known peers.
+- Integrated scheduler-based remote task routing.
+- Implemented task routing to peers based on reported CPU and memory utilization.
+- Added heartbeat-based peer health monitoring using DHT ping requests.
+- Implemented consecutive heartbeat failure tracking and peer availability updates.
+- Added retry handling for communication failures during task routing.
+- Improved DHT compatibility while retaining the existing routing table and peer management functionality.
+
+### Testing and Verification
+
+- Added resource monitoring unit tests.
+- Added scheduler unit tests.
+- Added TCP resource exchange and task routing integration tests.
+- Preserved the original DHT test coverage.
+- Verified heartbeat and peer communication functionality.
+- Executed the complete automated test suite.
+
+### Final Results
+
+- Total tests passed: 79
+- Tests failed: 0
+
+### Outcome
+
+Successfully implemented resource-aware task scheduling and heartbeat-based peer monitoring in MeshWeaver. The network can exchange resource utilization information, identify available peers, select a lower-loaded peer for remote task execution, and mark unresponsive peers unavailable after consecutive heartbeat failures.
+
+Communication failures during task routing are handled through retry attempts. Exactly-once task execution is not guaranteed if a response is lost after the remote task has already executed.
+
+**Status: Week 3 implementation and test verification completed.**
