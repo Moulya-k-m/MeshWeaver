@@ -10,8 +10,8 @@
 ![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python&logoColor=white)
 ![AsyncIO](https://img.shields.io/badge/AsyncIO-Asynchronous-purple)
 ![Protocol](https://img.shields.io/badge/Protocol-UDP-orange)
-![Tests](https://img.shields.io/badge/Tests-100_Passed-brightgreen)
-![Progress](https://img.shields.io/badge/Development-Day%2020-blue)
+![Tests](https://img.shields.io/badge/Tests-110_Passed-brightgreen)
+![Progress](https://img.shields.io/badge/Development-Day%2021-blue)
 ![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
 
 An asynchronous task execution broker designed to explore
@@ -194,7 +194,8 @@ MeshWeaver/
 │   ├── task_state.py
 │   ├── worker_pool.py
 │   ├── multi_worker_demo.py
-│   └── monitoring_demo.py
+│   ├── monitoring_demo.py
+│   └── scheduling_demo.py
 │
 ├── tests/
 │   ├── __init__.py
@@ -210,7 +211,8 @@ MeshWeaver/
 │   ├── test_status_query.py
 │   ├── test_shutdown_timeout.py
 │   ├── test_worker_pool.py
-│   └── test_worker_monitoring.py
+│   ├── test_worker_monitoring.py
+│   └── test_scheduling.py
 │
 ├── docs/
 │   ├── week1-progress.md
@@ -223,7 +225,8 @@ MeshWeaver/
 │   ├── nov27-progress.md
 │   ├── nov28-progress.md
 │   ├── nov29-progress.md
-│   └── nov30-progress.md
+│   ├── nov30-progress.md
+│   └── dec01-progress.md
 │
 ├── .gitignore
 ├── requirements.txt
@@ -1268,7 +1271,7 @@ pie showData
 ---
 
 
-<details open>
+<details>
 <summary><b>Day 20 - Automatic Worker Health Monitoring and Recovery</b></summary>
 
 ### Date: 30 November 2026
@@ -1487,6 +1490,131 @@ pie showData
 ---
 
 
+
+<details open>
+<summary><b>Day 21 - Load-Aware Task Scheduling</b></summary>
+
+### Date: 1 December 2026
+
+#### Development Activities
+
+- Implemented configurable scheduling strategies.
+- Preserved default round-robin scheduling.
+- Added least-loaded worker selection.
+- Implemented runtime strategy switching.
+- Added fair workload tie-breaking.
+- Excluded unavailable and unchecked workers.
+- Added scheduling validation and workload metrics.
+- Added 10 automated scheduling tests.
+- Verified 110 automated tests.
+- Completed live UDP integration testing.
+
+#### Scheduling Strategies
+
+| Strategy | Description |
+|---|---|
+| round_robin | Rotates across healthy workers |
+| least_loaded | Selects the healthy worker with minimum pending tasks |
+
+Pending Tasks = Assigned - Successful - Failed
+
+#### Scheduling Architecture
+
+```mermaid
+flowchart TD
+    A[Task Submission] --> B[Worker Pool]
+    B --> C[Filter Healthy Workers]
+    C --> D{Scheduling Strategy}
+    D -->|Round Robin| E[Next Healthy Worker]
+    D -->|Least Loaded| F[Calculate Pending Workload]
+    F --> G[Select Minimum Load]
+    G --> H[Fair Tie Breaking]
+    E --> I[Assign Task]
+    H --> I
+    I --> J[Execute Task]
+    J --> K[Update Metrics]
+    K --> L[Return Result]
+```
+
+#### Automated Testing
+
+| Metric | Result |
+|---|---:|
+| Previous tests | 100 |
+| New tests | 10 |
+| Total passed | 110 |
+| Failures | 0 |
+| Errors | 0 |
+| Execution time | 17.170 seconds |
+
+#### Live Scheduling Demo
+
+```bash
+python -m meshweaver.scheduling_demo
+```
+
+**Round Robin Results**
+
+```text
+[1, 4, 9, 16, 25, 36]
+```
+
+**Least-Loaded Results**
+
+```text
+Initial pending workloads: [1, 0, 0]
+Updated pending workloads: [1, 1, 1]
+Fast task results: [64, 81]
+Slow task result: 49
+```
+
+**Unavailable Worker Exclusion**
+
+```text
+Results: [100, 121, 144]
+Unavailable worker excluded successfully.
+```
+
+#### Final Worker Statistics
+
+| Worker | Assigned | Successful | Failed | Pending |
+|---|---:|---:|---:|---:|
+| Worker 1 | 3 | 3 | 0 | 0 |
+| Worker 2 | 5 | 5 | 0 | 0 |
+| Worker 3 | 4 | 4 | 0 | 0 |
+| Total | 12 | 12 | 0 | 0 |
+
+```mermaid
+xychart-beta
+    title "Successful Tasks by Worker"
+    x-axis ["Worker 1", "Worker 2", "Worker 3"]
+    y-axis "Completed Tasks" 0 --> 6
+    bar [3, 5, 4]
+```
+
+#### Cleanup Verification
+
+- Worker pool closed successfully.
+- Worker shutdown completed.
+- All 12 tasks completed successfully.
+- Zero pending tasks.
+
+#### Files Created or Updated
+
+- `meshweaver/worker_pool.py`
+- `meshweaver/scheduling_demo.py`
+- `tests/test_scheduling.py`
+- `docs/dec01-progress.md`
+- `README.md`
+
+**Status:** Implementation and testing completed
+
+[View Day 21 Documentation](docs/dec01-progress.md)
+
+</details>
+
+---
+
 ## Automatic Worker Health Monitoring
 
 MeshWeaver supports automatic worker health monitoring,
@@ -1523,6 +1651,41 @@ Previously failed tasks are not automatically replayed.
 
 ---
 
+
+## Load-Aware Task Scheduling
+
+MeshWeaver supports configurable round-robin and
+least-loaded scheduling across healthy workers.
+
+### Run Scheduling Demo
+
+```bash
+python -m meshweaver.scheduling_demo
+```
+
+### Scheduling API Usage
+
+```python
+from meshweaver.worker_pool import WorkerPool
+
+pool = WorkerPool(strategy="least_loaded")
+
+# Register workers and check their health first.
+# Run these calls inside an async function.
+
+await pool.set_scheduling_strategy("round_robin")
+await pool.set_scheduling_strategy("least_loaded")
+
+print(pool.get_scheduling_status())
+print(pool.get_worker_stats())
+```
+
+The least-loaded strategy selects the healthy worker
+with the smallest local pending-task count.
+Equal workloads are resolved using round-robin rotation.
+
+---
+
 ## 📊 Automated Testing Progress
 
 | Date | Testing Module | New Tests | Total Passed |
@@ -1540,19 +1703,20 @@ Previously failed tasks are not automatically replayed.
 | Nov 28 (completed Nov 29) | Shutdown Timeout | 10 | 80 |
 | Nov 29 | Multi-Worker Scheduling | 10 | 90 |
 | Nov 30 | Automatic Worker Monitoring | 10 | 100 |
+| Dec 1 | Load-Aware Scheduling | 10 | 110 |
 
 ```mermaid
 xychart-beta
     title "Automated Testing Growth"
-    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30"]
-    y-axis "Passed Tests" 0 --> 100
-    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100]
+    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1"]
+    y-axis "Passed Tests" 0 --> 110
+    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110]
 ```
 
 ### Latest Test Execution
 
 ```text
-Ran 100 tests in 20.674s
+Ran 110 tests in 17.170s
 
 OK
 ```
@@ -1572,7 +1736,8 @@ OK
 | Shutdown Timeout Management | 10 | Passed |
 | Multi-Worker Scheduling | 10 | Passed |
 | Automatic Worker Monitoring | 10 | Passed |
-| **Total** | **100** | **Passed** |
+| Load-Aware Scheduling | 10 | Passed |
+| **Total** | **110** | **Passed** |
 
 ---
 
@@ -1622,6 +1787,12 @@ OK
 - [ ] Exponential reconnection backoff
 - [ ] Consecutive failure thresholds
 - [x] Load-aware scheduling
+- [x] Configurable scheduling strategies
+- [x] Runtime scheduling strategy switching
+- [x] Fair workload tie-breaking
+- [x] Scheduling workload metrics
+- [x] Load-aware scheduling integration testing
+- [x] 110 automated tests milestone
 - [ ] Pool-level cancellation and status routing
 - [ ] Extended integration testing
 - [ ] Final project documentation
@@ -1656,6 +1827,8 @@ OK
 - Automatic cross-worker retry and failover are not implemented.
 - Pool-level cancellation and status routing are not implemented.
 - Pool failure metrics include client-side cancellation and submission errors.
+- Load-aware scheduling uses local pending-task counts.
+- CPU and memory utilization are not measured.
 - Production-level security and authentication are not implemented.
 
 ---
@@ -1673,6 +1846,7 @@ OK
 - [November 28 Progress](docs/nov28-progress.md)
 - [November 29 Progress](docs/nov29-progress.md)
 - [November 30 Progress](docs/nov30-progress.md)
+- [December 1 Progress](docs/dec01-progress.md)
 
 ---
 
@@ -1686,8 +1860,8 @@ OK
 | Project | MeshWeaver |
 | Domain | Distributed Systems & Edge Computing |
 | Development Branch | Ameesha |
-| Latest Development Day | Day 20 |
-| Automated Tests Passed | 100 |
+| Latest Development Day | Day 21 |
+| Automated Tests Passed | 110 |
 
 ### Contributions
 
@@ -1714,6 +1888,6 @@ Python Development Internship.
 
 **Project Status: Active Development**
 
-**Last Updated: 30 November 2026**
+**Last Updated: 1 December 2026**
 
 </div>

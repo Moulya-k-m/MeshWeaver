@@ -1,8 +1,8 @@
-﻿# Day 21 - Load-Aware Task Scheduling
+# Day 21 - Load-Aware Task Scheduling
 
-**Date:** December 1, 2026  
-**Project:** MeshWeaver  
-**Branch:** Ameesha  
+**Date:** December 1, 2026
+**Project:** MeshWeaver
+**Branch:** Ameesha
 **Status:** Implementation and testing completed
 
 ## Objective
