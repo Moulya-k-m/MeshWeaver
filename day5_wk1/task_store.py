@@ -247,10 +247,16 @@ class TaskStore:
         return counts
 
     # Recover tasks assigned to a failed node
+       # Recover tasks assigned to a failed node
     async def requeue_from(self, node_id):
+        """
+        Requeue tasks from a failed node.
+
+        Every recovery consumes one retry.
+        Tasks exceeding their retry limit become permanently FAILED.
+        """
 
         async with self.condition:
-
             recovered_tasks = []
 
             for task in self.tasks.values():
@@ -260,12 +266,23 @@ class TaskStore:
                     and task.assigned_to == node_id
                 ):
 
-                    task.status = "PENDING"
                     task.assigned_to = None
                     task.updated = time.time()
 
-                    self.pending.append(task.task_id)
-                    recovered_tasks.append(task.task_id)
+                    if task.retries >= task.max_retries:
+                        task.status = "FAILED"
+                        task.error = (
+                            f"Recovery limit exhausted after "
+                            f"{task.retries} retries; "
+                            f"failed node: {node_id}"
+                        )
+                    else:
+                        task.retries += 1
+                        task.status = "PENDING"
+                        task.error = None
+
+                        self.pending.append(task.task_id)
+                        recovered_tasks.append(task.task_id)
 
                     self._save_task(task)
 
@@ -273,7 +290,6 @@ class TaskStore:
                 self.condition.notify_all()
 
             return len(recovered_tasks)
-
     # Close Journal safely
     def close(self):
 

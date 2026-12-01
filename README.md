@@ -5,7 +5,7 @@
 
 MeshWeaver is a decentralized peer-to-peer asynchronous task broker built using Python. It explores distributed communication, peer discovery, resource monitoring, intelligent scheduling, remote task execution, and node reliability without depending on centralized message brokers such as Redis or RabbitMQ.
 
-> **Project Status:** Active Development — Day 21
+> **Project Status:** Active Development — Day 22
 
 ---
 
@@ -22,7 +22,7 @@ The project focuses on:
 - Remote task execution and local fallback.
 - Persistent task execution tracking and analytics.
 - Node reliability monitoring.
-- Failure detection and recovery.
+- Failure detection and bounded task recovery.
 
 Components are developed incrementally and validated through automated tests and integration experiments.
 
@@ -65,6 +65,9 @@ flowchart TD
     M --> N[Task Analytics]
     M --> O[Node Reliability]
     O --> F
+    P[Node Failure Detection] --> Q[Bounded Task Recovery]
+    Q --> R[Task Reassignment]
+    R --> H
 ```
 
 ---
@@ -97,7 +100,9 @@ flowchart TD
 | Execution tracking in distributed dispatch | Completed |
 | Unified coordinator integration | Completed |
 | Historical reliability refresh | Implemented |
-| Task failure recovery and reassignment | Upcoming |
+| Bounded failed-node task recovery | Completed |
+| Retry limit enforcement | Completed |
+| Task reassignment after node failure | Implemented |
 | Larger-scale cluster stress testing | Upcoming |
 
 ---
@@ -107,20 +112,20 @@ flowchart TD
 ```text
 MeshWeaver/
 │
-├── day1_wk1/                 # UDP communication
-├── day2_wk1/                 # TCP communication and framing
-├── day3_wk1/                 # Peer management and discovery
-├── day4_wk1/                 # Resource monitoring and scheduling
-├── day5_wk1/                 # Gossip, security, journal and dashboard
-├── day6_wk1/                 # Recovery and journal integrity
-├── day7_wk1/                 # Serialization and remote execution
+├── day1_wk1/                  # UDP communication
+├── day2_wk1/                  # TCP communication and framing
+├── day3_wk1/                  # Peer management and discovery
+├── day4_wk1/                  # Resource monitoring and scheduling
+├── day5_wk1/                  # Gossip, security, journal and dashboard
+├── day6_wk1/                  # Recovery and journal integrity
+├── day7_wk1/                  # Serialization and remote execution
 │
-├── day8_wk2/                 # Node identity and peer information
-├── day9_wk2/                 # Routing table
-├── day10_wk2/                # Bootstrap and peer discovery
-├── day11_wk2/                # FIND_NODE and lookup manager
-├── day12_day13_wk2/          # Resource gossip documentation
-├── day14_wk2/                # Three-node integration
+├── day8_wk2/                  # Node identity and peer information
+├── day9_wk2/                  # Routing table
+├── day10_wk2/                 # Bootstrap and peer discovery
+├── day11_wk2/                 # FIND_NODE and lookup manager
+├── day12_day13_wk2/           # Resource gossip documentation
+├── day14_wk2/                 # Three-node integration
 │
 ├── day15_wk3/                 # Routing reliability
 ├── day16_wk3/                 # Execution tracking
@@ -140,6 +145,9 @@ MeshWeaver/
 │   ├── test_coordinator.py
 │   └── test_execution_tracking.py
 │
+├── day22_wk4/                 # Bounded failed-node task recovery
+│   └── test_day22_recovery.py
+│
 ├── .gitignore
 ├── README.md
 └── requirements.txt
@@ -149,6 +157,7 @@ MeshWeaver/
 
 - `day16_wk3/execution_tracker.py` — extended execution event tracking.
 - `day20_wk4/task_dispatcher.py` — integrated persistent execution tracking.
+- `day5_wk1/task_store.py` — implemented bounded recovery and retry enforcement for tasks assigned to failed nodes.
 
 ---
 
@@ -189,7 +198,7 @@ pip install -r requirements.txt
 | Week 1 | Communication and core node foundations | Completed |
 | Week 2 | Peer discovery, routing and resource coordination | Completed |
 | Week 3 | Routing reliability, analytics and adaptive scheduling | Completed |
-| Week 4 | Scheduler integration and distributed execution | In Progress |
+| Week 4 | Scheduler integration, distributed execution and recovery | In Progress |
 
 ### Latest Milestones
 
@@ -224,6 +233,18 @@ pip install -r requirements.txt
 - Added coordinator and execution tracking integration tests.
 - Verified execution history persistence across restarts.
 
+**Day 22 – Bounded Failed-Node Task Recovery**
+
+- Improved task recovery using the existing `TaskStore.requeue_from()` mechanism.
+- Identified tasks remaining in the `RUNNING` state on failed nodes.
+- Requeued eligible tasks so that another node could claim them.
+- Introduced retry counter management during recovery.
+- Enforced maximum retry limits to prevent unlimited recovery attempts.
+- Marked tasks as `FAILED` when the retry limit was exhausted.
+- Ensured completed tasks and tasks assigned to other nodes were not affected.
+- Added automated tests for recovery, reassignment, retry limits and recovery exclusions.
+- Verified the complete project regression suite with 99 passing tests.
+
 ---
 
 ## 🧪 Testing
@@ -234,6 +255,7 @@ Run individual test suites:
 python -m pytest day19_wk3 -v
 python -m pytest day20_wk4 -v
 python -m pytest day21_wk4 -v
+python -m pytest day22_wk4 -v
 ```
 
 Run the complete project test suite:
@@ -244,15 +266,14 @@ python -m pytest -v
 
 ### Latest Testing Results
 
-<badge color="success">94 tests passed</badge>
+**Full Project Regression: 99 Tests Passed**
 
-- Day 21 automated tests: 10 passed.
-- Day 16, Day 18, Day 19, Day 20 and Day 21 regression tests: 43 passed.
-- Complete project regression suite: 94 passed.
+- Day 22 recovery tests: 5 passed.
+- Complete project regression suite: 99 passed.
 - Day 14 real-cluster integration test: previously verified.
 - Day 20 remote execution, integrated dispatch and local fallback: manually verified.
 
-All 94 tests passed successfully in the latest full regression run.
+All 99 tests passed successfully in the latest full regression run.
 
 Tests were executed using the project's Python virtual environment.
 
@@ -272,7 +293,9 @@ Tests were executed using the project's Python virtual environment.
 - [x] Scheduler integration and remote task dispatch
 - [x] Integrate execution tracking with distributed task processing
 - [x] Introduce unified coordinator integration
-- [ ] Implement task failure recovery and reassignment
+- [x] Implement bounded failed-node task recovery
+- [x] Enforce retry limits during task recovery
+- [ ] Validate recovery across multiple live nodes
 - [ ] Validate scheduling across multiple live nodes
 - [ ] Perform larger-scale stress testing
 - [ ] Expand end-to-end integration testing
@@ -289,7 +312,7 @@ Tests were executed using the project's Python virtual environment.
 | Language | Python |
 | Architecture | Peer-to-Peer |
 | Development Branch | Navya |
-| Latest Development | Day 21 |
+| Latest Development | Day 22 |
 | Repository | [MeshWeaver on GitHub](https://github.com/Moulya-k-m/MeshWeaver) |
 
 ---
@@ -304,6 +327,6 @@ Developed as part of the Infotact Solutions internship project.
 
 **Project Status: Active Development**
 
-**Latest Milestone: Day 21**
+**Latest Milestone: Day 22**
 
 </div>
