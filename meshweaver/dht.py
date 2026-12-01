@@ -3,38 +3,44 @@ import asyncio
 import hashlib
 
 from meshweaver.peer import Peer
-from meshweaver.protocol import create_message, encode_message, decode_message
-
+from meshweaver.protocol import (
+    create_message,
+    encode_message,
+    decode_message,
+)
 
 ID_BITS = 160
+BUCKET_COUNT = 256
+DEFAULT_BUCKET_SIZE = 20
+REQUEST_TIMEOUT = 5
 
+
+# --------------------------------------------------
+# Node ID utilities
+# --------------------------------------------------
 
 def generate_node_id(value: str) -> int:
     """Generate a 160-bit Kademlia node ID."""
+    if not isinstance(value, str):
+        raise TypeError("Node ID input must be a string")
+
     return int.from_bytes(
         hashlib.sha1(value.encode("utf-8")).digest(),
-        byteorder="big"
+        byteorder="big",
     )
 
 
-def xor_distance(id_a: int, id_b: int) -> int:
-    """Calculate XOR distance between two node IDs."""
-    if not (0 <= id_a < 2**ID_BITS):
-        raise ValueError("Invalid first node ID")
-    if not (0 <= id_b < 2**ID_BITS):
-        raise ValueError("Invalid second node ID")
-    return id_a ^ id_b
-
-
-def bucket_index(local_id: int, remote_id: int) -> int:
-    """Find the Kademlia routing bucket index."""
-    distance = xor_distance(local_id, remote_id)
-    return -1 if distance == 0 else distance.bit_length() - 1
+def hash_node_id(value: str) -> int:
+    """Backward-compatible node ID hashing function."""
+    return generate_node_id(value)
 
 
 def normalize_id(value):
-    """Convert a string node ID or an integer ID into 160-bit form."""
-    if isinstance(value, int) and not isinstance(value, bool):
+    """Convert string or integer IDs into 160-bit integers."""
+    if isinstance(value, bool):
+        raise ValueError("Invalid node ID")
+
+    if isinstance(value, int):
         if not 0 <= value < 2**ID_BITS:
             raise ValueError("Invalid node ID")
         return value
@@ -45,77 +51,228 @@ def normalize_id(value):
     raise ValueError("Node ID must be a string or integer")
 
 
-class RoutingTable:
-    """Maintains known peers and finds closest nodes."""
+def xor_distance(id_a, id_b) -> int:
+    """Calculate XOR distance between two node IDs."""
+    return normalize_id(id_a) ^ normalize_id(id_b)
 
-    def __init__(self, local_node):
+
+def bucket_index(local_id, remote_id) -> int:
+    """Find the Kademlia bucket index."""
+    distance = xor_distance(local_id, remote_id)
+
+    if distance == 0:
+        return -1
+
+    return distance.bit_length() - 1
+
+
+# --------------------------------------------------
+# Routing table
+# --------------------------------------------------
+
+class RoutingTable:
+    """Maintains known peers using Kademlia-style buckets."""
+
+    def __init__(self, local_node, bucket_size=DEFAULT_BUCKET_SIZE):
+        if isinstance(bucket_size, bool) or not isinstance(bucket_size, int):
+            raise ValueError("Bucket size must be a positive integer")
+
+        if bucket_size < 1:
+            raise ValueError("Bucket size must be a positive integer")
+
+        if hasattr(local_node, "get_node_id"):
+            local_node = local_node.get_node_id()
+
         self.local_node = local_node
+        self.local_id = normalize_id(local_node)
+        self.bucket_size = bucket_size
+
+        self.buckets = [[] for _ in range(BUCKET_COUNT)]
         self.peers = {}
 
+    def bucket_index(self, node_id):
+        """Return the bucket index for a node ID."""
+        return bucket_index(self.local_id, node_id)
+
     def add_peer(self, peer):
-        if peer.node_id != self.local_node.get_node_id():
+        """Add a peer or refresh an existing peer."""
+        if not isinstance(peer, Peer):
+            raise TypeError("Expected a Peer object")
+
+        if normalize_id(peer.node_id) == self.local_id:
+            return False
+
+        existing = self.peers.get(peer.node_id)
+
+        if existing is not None:
             self.peers[peer.node_id] = peer
 
+            index = self.bucket_index(peer.node_id)
+            bucket = self.buckets[index]
+
+            for position, current in enumerate(bucket):
+                if current.node_id == peer.node_id:
+                    bucket[position] = peer
+                    break
+
+            return True
+
+        index = self.bucket_index(peer.node_id)
+        bucket = self.buckets[index]
+
+        if len(bucket) >= self.bucket_size:
+            return False
+
+        bucket.append(peer)
+        self.peers[peer.node_id] = peer
+
+        return True
+
+    def get_peer(self, node_id):
+        return self.peers.get(node_id)
+
+    def get_all_peers(self):
+        return list(self.peers.values())
+
+    def remove_peer(self, node_id):
+        """Remove a peer from its bucket."""
+        peer = self.peers.pop(node_id, None)
+
+        if peer is None:
+            return False
+
+        index = self.bucket_index(node_id)
+        self.buckets[index] = [
+            current
+            for current in self.buckets[index]
+            if current.node_id != node_id
+        ]
+
+        return True
+
     def find_closest(self, target_id, count=20):
+        """Return peers ordered by XOR distance to the target."""
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            raise ValueError("Count must be a non-negative integer")
+
         target = normalize_id(target_id)
 
         peers = list(self.peers.values())
         peers.sort(
-            key=lambda peer: xor_distance(
-                normalize_id(peer.node_id), target
-            )
+            key=lambda peer: xor_distance(peer.node_id, target)
         )
+
         return peers[:count]
 
+    def __len__(self):
+        return len(self.peers)
+
+
+# --------------------------------------------------
+# Distributed hash table
+# --------------------------------------------------
 
 class DHT:
     """Asynchronous Kademlia-style distributed hash table."""
 
     def __init__(self, node):
         self.node = node
-        self.routing_table = RoutingTable(node)
+        self.node_id = node.get_node_id()
+        self.routing_table = RoutingTable(self.node_id)
         self.storage = {}
 
-    async def _send_request(self, peer, message_type, payload):
-        reader, writer = await asyncio.open_connection(
-            peer.host, peer.port
-        )
+    def add_peer(self, peer):
+        """Add a peer to the routing table and node registry."""
+        if peer.node_id == self.node_id:
+            return False
+
+        added = self.routing_table.add_peer(peer)
+
+        if not added:
+            return False
 
         try:
+            self.node.add_peer(peer)
+        except ValueError:
+            # The peer may already exist in the node registry.
+            pass
+
+        return True
+
+    def get_peers(self):
+        """Return all known DHT peers."""
+        return self.routing_table.get_all_peers()
+
+    async def _send_request(self, peer, message_type, payload):
+        """Send a request and wait for a response with a timeout."""
+        writer = None
+
+        try:
+            reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(peer.host, peer.port),
+                timeout=REQUEST_TIMEOUT,
+            )
+
             message = create_message(
                 message_type,
-                self.node.get_node_id(),
-                payload
+                self.node_id,
+                payload,
             )
+
             writer.write(encode_message(message).encode())
             await writer.drain()
 
-            data = await asyncio.wait_for(reader.readline(), timeout=5)
+            data = await asyncio.wait_for(
+                reader.readline(),
+                timeout=REQUEST_TIMEOUT,
+            )
+
             if not data:
                 raise ConnectionError("Empty response from peer")
 
             return decode_message(data.decode().strip())
 
         finally:
-            writer.close()
-            await writer.wait_closed()
+            if writer is not None:
+                writer.close()
+
+                try:
+                    await writer.wait_closed()
+                except OSError:
+                    pass
+
+    async def ping_peer(self, peer):
+        """Check whether a peer responds to heartbeat requests."""
+        try:
+            response = await self._send_request(
+                peer,
+                "ping",
+                {"check": "heartbeat"},
+            )
+
+            return (
+                response.get("type") == "pong"
+                and response.get("payload", {}).get("status") == "alive"
+            )
+
+        except (OSError, asyncio.TimeoutError, ConnectionError):
+            return False
 
     async def join(self, bootstrap_peer):
         """Join a network through a bootstrap peer."""
-        self.routing_table.add_peer(bootstrap_peer)
-        self.node.add_peer(bootstrap_peer)
+        self.add_peer(bootstrap_peer)
 
         await self._send_request(
             bootstrap_peer,
             "find_node",
             {
-                "target": self.node.get_node_id(),
+                "target": self.node_id,
                 "joining_peer": {
-                    "node_id": self.node.get_node_id(),
+                    "node_id": self.node_id,
                     "host": self.node.host,
-                    "port": self.node.port
-                }
-            }
+                    "port": self.node.port,
+                },
+            },
         )
 
         return True
@@ -127,8 +284,9 @@ class DHT:
 
         if message_type == "ping":
             return create_message(
-                "pong", self.node.get_node_id(),
-                {"status": "alive"}
+                "pong",
+                self.node_id,
+                {"status": "alive"},
             )
 
         if message_type == "find_node":
@@ -136,29 +294,25 @@ class DHT:
 
             if joining_peer:
                 peer = Peer(**joining_peer)
-                self.routing_table.add_peer(peer)
-                try:
-                    self.node.add_peer(peer)
-                except ValueError:
-                    pass
+                self.add_peer(peer)
 
             peers = self.routing_table.find_closest(
-                payload.get("target", self.node.get_node_id())
+                payload.get("target", self.node_id)
             )
 
             return create_message(
                 "find_node_response",
-                self.node.get_node_id(),
+                self.node_id,
                 {
                     "peers": [
                         {
                             "node_id": peer.node_id,
                             "host": peer.host,
-                            "port": peer.port
+                            "port": peer.port,
                         }
                         for peer in peers
                     ]
-                }
+                },
             )
 
         if message_type == "store":
@@ -167,27 +321,26 @@ class DHT:
 
             return create_message(
                 "store_response",
-                self.node.get_node_id(),
-                {"status": "stored"}
+                self.node_id,
+                {"status": "stored"},
             )
 
         if message_type == "find_value":
             return create_message(
                 "find_value_response",
-                self.node.get_node_id(),
-                {"value": self.storage.get(payload.get("key"))}
+                self.node_id,
+                {"value": self.storage.get(payload.get("key"))},
             )
 
         return create_message(
             "error",
-            self.node.get_node_id(),
-            {"error": "Unsupported DHT message"}
+            self.node_id,
+            {"error": "Unsupported DHT message"},
         )
 
     async def store(self, key, value):
         """Store data locally and replicate to known peers."""
         self.storage[key] = value
-
         target = generate_node_id(key)
 
         for peer in self.routing_table.find_closest(target):
@@ -195,7 +348,7 @@ class DHT:
                 await self._send_request(
                     peer,
                     "store",
-                    {"key": key, "value": value}
+                    {"key": key, "value": value},
                 )
             except (OSError, asyncio.TimeoutError, ConnectionError):
                 continue
@@ -214,7 +367,7 @@ class DHT:
                 response = await self._send_request(
                     peer,
                     "find_value",
-                    {"key": key}
+                    {"key": key},
                 )
 
                 value = response.get("payload", {}).get("value")

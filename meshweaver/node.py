@@ -9,6 +9,8 @@ from meshweaver.protocol import (
 from meshweaver.identity import NodeIdentity
 from meshweaver.peer import Peer, PeerRegistry
 from meshweaver.dht import DHT
+from meshweaver.resources import ResourceMonitor
+from meshweaver.scheduler import Scheduler
 
 
 def execute_task(payload):
@@ -44,6 +46,12 @@ def execute_task(payload):
 class MeshNode:
     """Represents a MeshWeaver node."""
 
+    RESOURCE_UPDATE_INTERVAL = 5
+    REQUEST_TIMEOUT = 5
+    HEARTBEAT_INTERVAL = 3
+    HEARTBEAT_FAILURE_THRESHOLD = 3
+
+    
     def __init__(self, host="127.0.0.1", port=8888, node_id=None):
         self.host = host
         self.port = port
@@ -52,8 +60,17 @@ class MeshNode:
         self.peer_registry = PeerRegistry()
         self.server = None
 
-        # DHT discovery and distributed storage.
+        # Distributed discovery and storage.
         self.dht = DHT(self)
+
+        # Resource monitoring and least-load scheduling.
+        self.resource_monitor = ResourceMonitor()
+        self.scheduler = Scheduler()
+
+        # Background resource-sharing task.
+        self._resource_task = None
+        self._heartbeat_task = None
+        self._heartbeat_failures = {}
 
     def get_node_id(self):
         return self.identity.get_id()
@@ -66,6 +83,194 @@ class MeshNode:
 
     def get_peers(self):
         return self.peer_registry.get_all_peers()
+
+    async def _send_message(self, peer, message_type, payload):
+        """Send one message to a peer and return its response."""
+
+        reader = None
+        writer = None
+
+        try:
+            reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(peer.host, peer.port),
+                timeout=self.REQUEST_TIMEOUT
+            )
+
+            message = create_message(
+                message_type,
+                self.get_node_id(),
+                payload
+            )
+
+            writer.write(encode_message(message).encode())
+            await writer.drain()
+
+            response_data = await asyncio.wait_for(
+                reader.readline(),
+                timeout=self.REQUEST_TIMEOUT
+            )
+
+            if not response_data:
+                raise ConnectionError("Peer closed the connection")
+
+            return decode_message(response_data.decode().strip())
+
+        finally:
+            if writer is not None:
+                writer.close()
+
+                try:
+                    await writer.wait_closed()
+                except OSError:
+                    pass
+
+    async def broadcast_resource_update(self):
+        """Send this node's current resource usage to known peers."""
+
+        usage = self.resource_monitor.get_resource_usage()
+
+        payload = {
+            "host": self.host,
+            "port": self.port,
+            "cpu_percent": usage["cpu_percent"],
+            "memory_percent": usage["memory_percent"]
+        }
+
+        for peer in self.get_peers():
+            try:
+                await self._send_message(
+                    peer,
+                    "resource_update",
+                    payload
+                )
+            except (OSError, asyncio.TimeoutError, ConnectionError) as error:
+                print(
+                    f"Resource update to {peer.node_id} failed: {error}"
+                )
+
+    async def _resource_update_loop(self):
+        """Periodically share resource usage with known peers."""
+
+        while True:
+            try:
+                await self.broadcast_resource_update()
+            except Exception as error:
+                print(f"Resource monitoring error: {error}")
+
+            await asyncio.sleep(self.RESOURCE_UPDATE_INTERVAL)
+
+
+    
+    async def _heartbeat_loop(self):
+        """Monitor peer availability using periodic heartbeat requests."""
+
+        while True:
+            for peer in self.get_peers():
+                peer_id = peer.node_id
+
+                if peer_id not in self.scheduler.peer_loads:
+                    self.scheduler.update_peer_load(
+                        peer_id,
+                        cpu_percent=100,
+                        memory_percent=100
+                    )
+
+                alive = await self.dht.ping_peer(peer)
+
+                if alive:
+                    self._heartbeat_failures[peer_id] = 0
+                    self.scheduler.set_peer_availability(peer_id, True)
+
+                else:
+                    failures = self._heartbeat_failures.get(peer_id, 0) + 1
+                    self._heartbeat_failures[peer_id] = failures
+
+                    if failures >= self.HEARTBEAT_FAILURE_THRESHOLD:
+                        self.scheduler.set_peer_availability(
+                            peer_id, False
+                        )
+
+            await asyncio.sleep(self.HEARTBEAT_INTERVAL)
+
+
+
+    async def route_task(self, payload, retries=3):
+        """
+        Route a task to the least-loaded available peer.
+
+        Retries are for connection/communication failures.
+        A task execution error is returned immediately and is not retried.
+        """
+
+        if not isinstance(payload, dict):
+            raise TypeError("Task payload must be a dictionary")
+
+        if isinstance(retries, bool) or not isinstance(retries, int):
+            raise ValueError("Retries must be a positive integer")
+
+        if retries < 1:
+            raise ValueError("Retries must be a positive integer")
+
+        attempted_peers = set()
+
+        while len(attempted_peers) < retries:
+            try:
+                peer_id = self.scheduler.select_peer()
+            except RuntimeError:
+                raise RuntimeError(
+                    "No available peers for task execution"
+                )
+
+            if peer_id in attempted_peers:
+                self.scheduler.set_peer_availability(peer_id, False)
+                continue
+
+            attempted_peers.add(peer_id)
+
+            peer = self.peer_registry.get_peer(peer_id)
+
+            if peer is None:
+                self.scheduler.set_peer_availability(peer_id, False)
+                continue
+
+            try:
+                response = await self._send_message(
+                    peer,
+                    "task",
+                    payload
+                )
+
+                if response.get("type") != "result":
+                    raise ConnectionError(
+                        "Peer returned an unexpected response"
+                    )
+
+                result_payload = response.get("payload", {})
+
+                if result_payload.get("status") == "success":
+                    self.scheduler.set_peer_availability(peer_id, True)
+                    return result_payload.get("result")
+
+                if result_payload.get("status") == "error":
+                    raise RuntimeError(
+                        f"Remote task failed: "
+                        f"{result_payload.get('error', 'Unknown error')}"
+                    )
+
+                raise ConnectionError("Invalid task response")
+
+            except RuntimeError as error:
+                if str(error).startswith("Remote task failed:"):
+                    raise
+                raise
+
+            except (OSError, asyncio.TimeoutError, ConnectionError) as error:
+                print(f"Peer {peer_id} failed: {error}")
+                self.scheduler.set_peer_availability(peer_id, False)
+
+        raise RuntimeError(
+            "Task could not be routed: all attempted peers are unavailable"
+        )
 
     async def handle_client(self, reader, writer):
         """Handle incoming TCP messages."""
@@ -111,6 +316,40 @@ class MeshNode:
                                 }
                             )
 
+                    elif message["type"] == "resource_update":
+                        sender_id = message["sender"]
+                        payload = message["payload"]
+
+                        if sender_id != self.get_node_id():
+                            host = payload.get("host")
+                            port = payload.get("port")
+
+                            # Register the peer if it is not known yet.
+                            if self.peer_registry.get_peer(sender_id) is None:
+                                try:
+                                    self.add_peer(
+                                        Peer(
+                                            node_id=sender_id,
+                                            host=host,
+                                            port=port
+                                        )
+                                    )
+                                except (TypeError, ValueError):
+                                    pass
+
+                            # Update its resource information.
+                            self.scheduler.update_peer_load(
+                                sender_id,
+                                payload["cpu_percent"],
+                                payload["memory_percent"]
+                            )
+
+                        response = create_message(
+                            "ack",
+                            self.get_node_id(),
+                            {"status": "resource_update_received"}
+                        )
+
                     elif message["type"] in {
                         "ping",
                         "find_node",
@@ -143,7 +382,7 @@ class MeshNode:
             print(f"Disconnected: {address}")
 
     async def start(self):
-        """Start this node's TCP server."""
+        """Start this node's TCP server and resource sharing."""
 
         if self.server is not None:
             raise RuntimeError("Node server is already running")
@@ -159,8 +398,19 @@ class MeshNode:
             f"running at {self.host}:{self.port}"
         )
 
-    async def join_network(self, bootstrap_host, bootstrap_port,
-                           bootstrap_node_id):
+        self._resource_task = asyncio.create_task(
+            self._resource_update_loop()
+        )
+        self._heartbeat_task = asyncio.create_task(
+            self._heartbeat_loop()
+)
+
+    async def join_network(
+        self,
+        bootstrap_host,
+        bootstrap_port,
+        bootstrap_node_id
+    ):
         """Join an existing MeshWeaver network."""
 
         bootstrap_peer = Peer(
@@ -172,7 +422,28 @@ class MeshNode:
         return await self.dht.join(bootstrap_peer)
 
     async def stop(self):
-        """Stop this node's TCP server."""
+        """Stop this node and its background tasks."""
+
+        if self._resource_task is not None:
+            self._resource_task.cancel()
+
+            try:
+                await self._resource_task
+            except asyncio.CancelledError:
+                pass
+
+            self._resource_task = None
+
+        # Stop heartbeat monitoring
+        if self._heartbeat_task is not None:
+            self._heartbeat_task.cancel()
+
+            try:
+                await self._heartbeat_task
+            except asyncio.CancelledError:
+                pass
+
+            self._heartbeat_task = None
 
         if self.server is not None:
             self.server.close()
@@ -180,7 +451,8 @@ class MeshNode:
             self.server = None
 
             print(f"Node {self.get_node_id()} stopped")
-
+            
+        
     async def serve_forever(self):
         """Keep the node running."""
 

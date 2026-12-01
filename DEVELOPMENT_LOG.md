@@ -307,3 +307,33 @@ Established a verified baseline of the existing networking and remote task execu
 
 ### Outcome
 Completed verification of the existing node identity and peer management components. Confirmed that all existing tests pass successfully and the project remains stable.
+
+---
+## Day 12 – Kademlia-Based DHT Implementation
+
+### Completed
+
+Implemented the initial Kademlia-inspired Distributed Hash Table (DHT) for MeshWeaver to support decentralized peer discovery and network communication.
+
+### Work Completed
+
+- Implemented SHA-256-based node ID hashing and XOR distance calculation.
+- Created a 256-bucket routing table with configurable bucket capacity.
+- Implemented peer registration, removal, and closest-node lookup.
+- Added bootstrap-based network joining and iterative peer discovery.
+- Integrated DHT operations with the existing asynchronous TCP server.
+- Implemented distributed key-value storage and remote value retrieval.
+- Preserved existing task execution and peer management functionality.
+
+### Testing and Verification:
+
+- Added 15 DHT unit tests.
+- Added 2 network integration tests.
+- Verified two-node discovery and remote DHT storage/retrieval.
+- Executed the complete project test suite successfully.
+
+### Final Results: 
+64 tests passed.
+
+### Outcome
+ Successfully implemented and tested the initial DHT functionality, establishing the foundation for decentralized peer discovery in MeshWeaver.
