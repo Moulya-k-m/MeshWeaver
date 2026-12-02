@@ -1,14 +1,14 @@
 
 """
-Day 20 - Reliability-aware scheduler integration.
+Day 20/23 - Load-aware scheduler integration.
 
 Connects node reliability, resource monitoring,
-and live peer information.
+workload information, and live peer data.
 """
 
 import time
 
-from day19_wk3.reliability_scheduler import ReliabilityAwareScheduler
+from day23_wk4.load_aware_scheduler import LoadAwareReliabilityScheduler
 
 
 class SchedulerIntegration:
@@ -26,7 +26,7 @@ class SchedulerIntegration:
         self.load_reports = load_reports
         self.max_report_age = max_report_age
 
-        self.scheduler = ReliabilityAwareScheduler(
+        self.scheduler = LoadAwareReliabilityScheduler(
             reliability_stats=reliability_stats,
             execution_times=execution_times,
             minimum_history_tasks=minimum_history_tasks,
@@ -78,7 +78,7 @@ class SchedulerIntegration:
         return candidates
 
     def rank_nodes(self):
-        """Return eligible nodes ranked by reliability-aware score."""
+        """Return eligible nodes ranked by reliability and workload."""
 
         return self.scheduler.rank_nodes(self.get_candidates())
 
