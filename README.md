@@ -6,7 +6,7 @@
 ![Python](https://img.shields.io/badge/Python-3.x-blue?logo=python)
 ![Architecture](https://img.shields.io/badge/Architecture-Peer--to--Peer-purple)
 ![Domain](https://img.shields.io/badge/Domain-Distributed%20Systems-orange)
-![Status](https://img.shields.io/badge/Status-Active%20Development-green)
+![Status](https://img.shields.io/badge/Status-Week%204%20Completed-success)
 
 ---
 
@@ -16,7 +16,7 @@
 
 The project focuses on building a fault-aware distributed system that combines peer discovery, resource monitoring, intelligent scheduling, remote execution, execution tracking, and failure recovery.
 
-By using node reliability, available resources, execution performance, and current workload information, MeshWeaver aims to make better task distribution decisions across participating nodes.
+By considering node reliability, available resources, execution performance, and current workload information, MeshWeaver aims to make intelligent task distribution decisions across participating nodes.
 
 ## 🎯 Key Objectives
 
@@ -29,6 +29,7 @@ By using node reliability, available resources, execution performance, and curre
 - Maintain persistent execution history and task analytics.
 - Detect node failures and recover unfinished tasks.
 - Improve fault tolerance and distributed task coordination.
+- Validate task processing through stress testing and automated tests.
 
 ## 🏗️ System Architecture
 
@@ -68,6 +69,7 @@ flowchart TD
 7. **Execution Tracking:** Task submissions, assignments, completions, and failures are recorded.
 8. **Reliability Analysis:** Historical execution data helps evaluate node reliability.
 9. **Failure Recovery:** Unfinished tasks from failed nodes can be requeued and reassigned within configured retry limits.
+10. **Stress Testing:** Concurrent workers process submitted tasks to validate distribution, completion, and recovery behavior.
 
 ## ✨ Key Features
 
@@ -88,6 +90,7 @@ flowchart TD
 | Task Analytics | Analysis of execution history and performance |
 | Node Reliability | Classification of nodes based on historical success rates |
 | Bounded Task Recovery | Requeueing unfinished tasks with retry limit enforcement |
+| Multi-Worker Stress Testing | Concurrent task processing and worker distribution validation |
 
 ## 🧠 Intelligent Scheduling
 
@@ -113,9 +116,7 @@ Final Score = Base Score - Load Penalty
 
 This helps prevent repeatedly selecting a highly ranked node when it is already handling several active tasks.
 
-The workload penalty is configurable and capped to ensure that workload information influences scheduling without completely replacing reliability and resource-based decisions.
-
-*Note: The current implementation uses reported active-task counts. Validation under concurrent multi-node workloads remains part of the development roadmap.*
+The workload penalty is configurable and capped so that workload information influences scheduling without completely replacing reliability and resource-based decisions.
 
 ## 🛡️ Fault Tolerance and Recovery
 
@@ -131,8 +132,47 @@ The system includes mechanisms to handle node failures and reduce the impact of 
 - Enforces configurable retry limits.
 - Marks tasks as FAILED when retry limits are exhausted.
 - Prevents completed tasks from being unnecessarily recovered.
+- Supports reassignment of recovered tasks to another worker.
 
 These mechanisms help improve task continuity in a distributed environment.
+
+## ⚡ Day 24 – Multi-Worker Stress Testing
+
+Day 24 focuses on validating high-volume task processing, worker distribution, and task recovery.
+
+The stress-testing module uses the existing MeshWeaver `TaskStore` and processes tasks concurrently using multiple in-process workers.
+
+### Stress Test Configuration
+
+| Parameter | Value |
+|---|---:|
+| Tasks submitted | 200 |
+| Worker nodes | 4 |
+| Tasks per worker | 50 |
+| Total tasks completed | 200 |
+
+### Verified Results
+
+| Metric | Result |
+|---|---:|
+| Task completion | 200/200 |
+| Node 1 distribution | 50 |
+| Node 2 distribution | 50 |
+| Node 3 distribution | 50 |
+| Node 4 distribution | 50 |
+| Execution time | 0.1125 seconds |
+| Throughput | 1,777.32 tasks/second |
+
+### Day 24 Test Coverage
+
+- High-volume task completion.
+- Task distribution across multiple workers.
+- Failed-node task reassignment.
+- Prevention of recovery for completed tasks.
+
+**Test result: 4/4 Day 24 tests passed.**
+
+*Note: This is an in-process concurrent-worker stress test using TaskStore. It does not represent a four-machine network benchmark or real distributed network stress test.*
 
 ## 🛠️ Technology Stack
 
@@ -151,16 +191,44 @@ These mechanisms help improve task continuity in a distributed environment.
 
 ## 📅 Development Progress
 
-MeshWeaver is being developed incrementally, with each milestone introducing and validating additional distributed-system capabilities.
+MeshWeaver was developed incrementally across four development weeks, with each milestone introducing and validating additional distributed-system capabilities.
 
 | Development Phase | Focus | Status |
 |---|---|---|
 | Week 1 | Communication and core node foundations | Completed |
 | Week 2 | Peer discovery, routing, and resource coordination | Completed |
 | Week 3 | Routing reliability, analytics, and adaptive scheduling | Completed |
-| Week 4 | Scheduler integration, distributed execution, and recovery | In Progress |
+| Week 4 | Scheduler integration, distributed execution, recovery, and stress testing | Completed |
 
-### Recent Milestones
+### Development Milestones
+
+**Week 1 – Core Communication and Node Foundations**
+
+- Implemented UDP PING/PONG communication and RTT measurement.
+- Added TCP message framing and large-message handling.
+- Implemented peer liveness monitoring.
+- Developed gossip, monitoring, scheduler, and task-store foundations.
+- Added persistent JSONL journaling and HMAC authentication.
+- Implemented recovery auditing and remote function execution.
+
+**Week 2 – Peer Discovery and Distributed Routing**
+
+- Introduced 160-bit Kademlia node identifiers.
+- Implemented XOR distance and K-bucket routing tables.
+- Added bootstrap-based peer discovery.
+- Implemented FIND_NODE and iterative lookup.
+- Added resource monitoring and asynchronous resource gossip.
+- Validated discovery and failure cleanup through a three-node cluster.
+
+**Week 3 – Reliability and Intelligent Scheduling**
+
+- Added routing reliability logging and local fallback.
+- Implemented execution tracking and persistent execution history.
+- Developed task analytics.
+- Introduced node reliability scoring and health classification.
+- Implemented reliability-aware scheduling using node resource and performance information.
+
+**Week 4 – Task Coordination, Recovery, and Stress Testing**
 
 **Day 19 – Reliability-Aware Scheduling**
 - Introduced weighted node selection based on reliability, CPU, RAM, and execution performance.
@@ -184,17 +252,25 @@ MeshWeaver is being developed incrementally, with each milestone introducing and
 - Introduced configurable and capped workload penalties.
 - Added tests for load-based node selection and scheduler behavior.
 
+**Day 24 – Multi-Worker Stress Testing**
+- Created a stress-testing module using the existing TaskStore.
+- Submitted and processed 200 tasks using four concurrent workers.
+- Validated task distribution and completion.
+- Tested failed-worker task reassignment.
+- Recorded execution time and task throughput.
+- Achieved 200/200 task completion in the stress test.
+
 ## 🧪 Testing and Validation
 
 MeshWeaver uses `pytest` for automated testing.
 
-Run the complete test suite:
+### Run the Complete Test Suite
 
 ```bash
 python -m pytest -v
 ```
 
-Run individual development test suites:
+### Run Individual Development Test Suites
 
 ```bash
 python -m pytest day19_wk3 -v
@@ -202,39 +278,50 @@ python -m pytest day20_wk4 -v
 python -m pytest day21_wk4 -v
 python -m pytest day22_wk4 -v
 python -m pytest day23_wk4 -v
+python -m pytest day24_wk4 -v
 ```
 
-### Previously Verified Results
+### Run the Day 24 Stress Test
 
-- **99 tests passed** in the full regression run before Day 23.
-- Day 22 recovery tests: 5 passed.
-- Three-node integration was previously verified.
-- Remote execution and local fallback were previously verified.
+```bash
+python -m day24_wk4.stress_test
+```
 
-*The updated Day 23 implementation and complete regression suite require fresh validation before new test totals can be reported.*
+### Verified Milestone Results
+
+| Milestone | Verified Result |
+|---|---|
+| Day 22 Recovery | 5 tests passed |
+| Day 23 Load-Aware Scheduling | 9 tests passed |
+| Day 24 Stress Testing | 4 tests passed |
+| Day 24 Task Processing | 200/200 tasks completed |
+| Three-Node Integration | Previously verified |
+| Remote Execution and Local Fallback | Previously verified |
+
+The full regression suite should be run again after the latest Day 24 changes before reporting an updated overall test count.
 
 ## 🚀 Installation and Setup
 
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/Moulya-k-m/MeshWeaver.git
 cd MeshWeaver
 ```
 
-### 2. Switch to the development branch
+### 2. Switch to the Development Branch
 
 ```bash
 git checkout Navya
 ```
 
-### 3. Create a virtual environment
+### 3. Create a Virtual Environment
 
 ```bash
 py -m venv .venv
 ```
 
-### 4. Activate the environment
+### 4. Activate the Environment
 
 **Windows PowerShell:**
 
@@ -242,19 +329,19 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-### 5. Install dependencies
+### 5. Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 6. Run the tests
+### 6. Run the Tests
 
 ```bash
 python -m pytest -v
 ```
 
-## 🔄 Roadmap
+## 🔄 Project Roadmap
 
 - [x] UDP/TCP communication and message framing
 - [x] Peer discovery and routing
@@ -270,10 +357,12 @@ python -m pytest -v
 - [x] Bounded failed-node task recovery
 - [x] Retry limit enforcement
 - [x] Load-aware scheduling implementation
-- [ ] Multi-node load distribution validation
-- [ ] Multi-node recovery validation
-- [ ] Larger-scale cluster stress testing
-- [ ] Expanded end-to-end integration testing
+- [x] In-process concurrent-worker task distribution validation
+- [x] In-process task recovery validation
+- [x] 200-task stress test
+- [ ] Real multi-machine network stress testing
+- [ ] Larger-scale cluster benchmarking
+- [ ] Expanded end-to-end network failure testing
 
 ## 👩‍💻 Project Information
 
@@ -285,7 +374,7 @@ python -m pytest -v
 | Language | Python |
 | Architecture | Decentralized Peer-to-Peer |
 | Development Branch | Navya |
-| Current Milestone | Day 23 |
+| Current Milestone | Day 24 |
 | Repository | [Moulya-k-m/MeshWeaver](https://github.com/Moulya-k-m/MeshWeaver) |
 
 ---
@@ -294,12 +383,12 @@ python -m pytest -v
 
 ### 🕸️ MeshWeaver
 
-**Decentralized Communication · Reliable Routing · Intelligent Scheduling**
+**Decentralized Communication · Reliable Routing · Intelligent Scheduling · Fault Tolerance**
 
 *Building a more resilient approach to distributed task processing.*
 
 Developed as part of the Infotact Solutions internship project.
 
-**Active Development · Day 23**
+**Week 4 Completed · Day 24**
 
 </div>
