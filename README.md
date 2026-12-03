@@ -10,8 +10,8 @@
 ![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python&logoColor=white)
 ![AsyncIO](https://img.shields.io/badge/AsyncIO-Asynchronous-purple)
 ![Protocol](https://img.shields.io/badge/Protocol-UDP-orange)
-![Tests](https://img.shields.io/badge/Tests-110_Passed-brightgreen)
-![Progress](https://img.shields.io/badge/Development-Day%2021-blue)
+![Tests](https://img.shields.io/badge/Tests-120_Passed-brightgreen)
+![Progress](https://img.shields.io/badge/Development-Day%2022-blue)
 ![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
 
 An asynchronous task execution broker designed to explore
@@ -195,7 +195,8 @@ MeshWeaver/
 │   ├── worker_pool.py
 │   ├── multi_worker_demo.py
 │   ├── monitoring_demo.py
-│   └── scheduling_demo.py
+│   ├── scheduling_demo.py
+│   └── backoff_demo.py
 │
 ├── tests/
 │   ├── __init__.py
@@ -212,7 +213,8 @@ MeshWeaver/
 │   ├── test_shutdown_timeout.py
 │   ├── test_worker_pool.py
 │   ├── test_worker_monitoring.py
-│   └── test_scheduling.py
+│   ├── test_scheduling.py
+│   └── test_reconnection_backoff.py
 │
 ├── docs/
 │   ├── week1-progress.md
@@ -226,7 +228,8 @@ MeshWeaver/
 │   ├── nov28-progress.md
 │   ├── nov29-progress.md
 │   ├── nov30-progress.md
-│   └── dec01-progress.md
+│   ├── dec01-progress.md
+│   └── dec02-progress.md
 │
 ├── .gitignore
 ├── requirements.txt
@@ -1613,6 +1616,199 @@ xychart-beta
 
 </details>
 
+<details open>
+<summary><b>Day 22 - Exponential Reconnection Backoff</b></summary>
+
+### Date: 2 December 2026
+
+Implementation and validation performed on 3 December 2026.
+
+#### Development Activities
+
+- Implemented configurable exponential reconnection backoff.
+- Added initial and maximum retry delays.
+- Introduced monotonic retry scheduling.
+- Prevented unnecessary reconnection attempts during cooldown.
+- Added maximum delay protection.
+- Implemented recovery-based backoff reset.
+- Preserved pending task protection.
+- Added per-worker reconnection metrics.
+- Integrated backoff with worker health monitoring.
+- Added 10 automated tests.
+- Verified all 120 automated tests.
+- Completed live UDP integration testing.
+
+#### Default Configuration
+
+| Parameter | Value |
+|---|---|
+| Initial backoff | 0.5 seconds |
+| Maximum backoff | 8.0 seconds |
+| Multiplier | 2 |
+| Default scheduling | Round Robin |
+
+#### Reconnection Workflow
+
+```mermaid
+flowchart TD
+    A[Worker Health Check] --> B{Worker Healthy?}
+    B -->|Yes| C[Continue Scheduling]
+    B -->|No| D[Mark Worker Unavailable]
+    D --> E[Schedule Backoff]
+    E --> F{Pending Tasks?}
+    F -->|Yes| G[Preserve Existing Connection]
+    F -->|No| H{Cooldown Completed?}
+    H -->|No| I[Skip Reconnection]
+    H -->|Yes| J[Attempt Reconnection]
+    J --> K{Recovery Successful?}
+    K -->|No| L[Increase Delay Within Maximum]
+    L --> E
+    K -->|Yes| M[Reset Backoff State]
+    M --> N[Resume Worker Scheduling]
+```
+
+#### Backoff Calculation
+
+```python
+next_delay = min(previous_delay * 2, maximum_delay)
+```
+
+#### API Usage
+
+```python
+from meshweaver.worker_pool import WorkerPool
+
+pool = WorkerPool(
+    strategy="least_loaded",
+    backoff_initial=0.5,
+    backoff_max=8.0,
+)
+
+# Inside an asynchronous function:
+status = pool.get_reconnection_status()
+```
+
+#### Reconnection Metrics
+
+| Metric | Description |
+|---|---|
+| healthy | Current worker availability |
+| attempts | Consecutive reconnection attempts |
+| delay | Current backoff delay |
+| retry_in | Remaining cooldown duration |
+| skipped | Cumulative skipped reconnection attempts |
+
+#### Automated Testing
+
+| Test Scenario | Result |
+|---|---|
+| Default configuration | Passed |
+| Custom configuration | Passed |
+| Invalid configuration | Passed |
+| Initial backoff delay | Passed |
+| Exponential increment | Passed |
+| Maximum delay protection | Passed |
+| Cooldown enforcement | Passed |
+| Recovery and reset | Passed |
+| Reconnection failure handling | Passed |
+| Pending task protection | Passed |
+
+| Metric | Result |
+|---|---:|
+| Previous tests | 110 |
+| New tests | 10 |
+| Total passed | 120 |
+| Failures | 0 |
+| Errors | 0 |
+
+#### Live Integration Demonstration
+
+```bash
+python -m meshweaver.backoff_demo
+```
+
+The demonstration uses shorter configurable delays.
+
+| Stage | Verified Delay |
+|---|---:|
+| Initial failure | 0.2s |
+| Reconnection attempt 1 | 0.4s |
+| Reconnection attempt 2 | 0.8s |
+| Reconnection attempt 3 | 0.8s |
+| Successful recovery | 0.0s |
+
+```mermaid
+xychart-beta
+    title "Exponential Reconnection Backoff"
+    x-axis ["Initial", "Retry 1", "Retry 2", "Retry 3", "Recovered"]
+    y-axis "Delay in Seconds" 0 --> 1
+    line [0.2, 0.4, 0.8, 0.8, 0]
+```
+
+#### Task Execution Results
+
+```text
+Initial task results: [1, 4, 9, 16]
+
+Cooldown verified successfully.
+
+Attempt: 1 | Delay: 0.40s
+Attempt: 2 | Delay: 0.80s
+Attempt: 3 | Delay: 0.80s
+
+Maximum backoff verified successfully.
+
+Healthy worker results: [25, 36]
+
+Backoff reset successfully.
+
+Post-recovery results: [49, 64, 81, 100]
+
+Total successful demo tasks: 10
+All backoff assertions passed.
+
+Worker pool closed: True
+Worker shutdown completed.
+
+DAY 22 BACKOFF DEMO COMPLETED
+```
+
+#### Integration Results
+
+| Metric | Result |
+|---|---|
+| Registered workers | 2 |
+| Final healthy workers | 2 |
+| Successful demo tasks | 10 |
+| Failed demo tasks | 0 |
+| Cooldown protection | Verified |
+| Maximum delay protection | Verified |
+| Recovery reset | Verified |
+| Resource cleanup | Completed |
+
+#### Limitations
+
+- Worker processes must be restarted externally.
+- Recovery detection depends on health checks.
+- Backoff may delay recovery detection.
+- Failed tasks are not automatically replayed.
+- Live integration testing uses local UDP communication.
+
+#### Files Updated
+
+- `meshweaver/worker_pool.py`
+- `meshweaver/backoff_demo.py`
+- `tests/test_reconnection_backoff.py`
+- `docs/dec02-progress.md`
+- `README.md`
+
+**Status:** Implementation and testing completed
+
+[View Day 22 Documentation](docs/dec02-progress.md)
+
+</details>
+
+
 ---
 
 ## Automatic Worker Health Monitoring
@@ -1663,6 +1859,13 @@ least-loaded scheduling across healthy workers.
 python -m meshweaver.scheduling_demo
 ```
 
+### Exponential Reconnection Backoff Demo
+
+```bash
+python -m meshweaver.backoff_demo
+```
+
+
 ### Scheduling API Usage
 
 ```python
@@ -1704,19 +1907,20 @@ Equal workloads are resolved using round-robin rotation.
 | Nov 29 | Multi-Worker Scheduling | 10 | 90 |
 | Nov 30 | Automatic Worker Monitoring | 10 | 100 |
 | Dec 1 | Load-Aware Scheduling | 10 | 110 |
+| Dec 2 | Exponential Reconnection Backoff | 10 | 120 |
 
 ```mermaid
 xychart-beta
     title "Automated Testing Growth"
-    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1"]
-    y-axis "Passed Tests" 0 --> 110
-    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110]
+    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2"]
+    y-axis "Passed Tests" 0 --> 120
+    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110, 120]
 ```
 
 ### Latest Test Execution
 
 ```text
-Ran 110 tests in 17.170s
+Ran 120 tests in 18.592s
 
 OK
 ```
@@ -1737,7 +1941,8 @@ OK
 | Multi-Worker Scheduling | 10 | Passed |
 | Automatic Worker Monitoring | 10 | Passed |
 | Load-Aware Scheduling | 10 | Passed |
-| **Total** | **110** | **Passed** |
+| Exponential Reconnection Backoff | 10 | Passed |
+| **Total** | **120** | **Passed** |
 
 ---
 
@@ -1793,6 +1998,15 @@ OK
 - [x] Scheduling workload metrics
 - [x] Load-aware scheduling integration testing
 - [x] 110 automated tests milestone
+- [x] Configurable exponential reconnection backoff
+- [x] Reconnection cooldown enforcement
+- [x] Maximum backoff protection
+- [x] Monotonic retry scheduling
+- [x] Recovery-based backoff reset
+- [x] Per-worker reconnection metrics
+- [x] Backoff integration demonstration
+- [x] 120 automated tests milestone
+- [ ] Consecutive worker failure thresholds
 - [ ] Pool-level cancellation and status routing
 - [ ] Extended integration testing
 - [ ] Final project documentation
@@ -1847,6 +2061,7 @@ OK
 - [November 29 Progress](docs/nov29-progress.md)
 - [November 30 Progress](docs/nov30-progress.md)
 - [December 1 Progress](docs/dec01-progress.md)
+- [December 2 Progress](docs/dec02-progress.md)
 
 ---
 
@@ -1860,8 +2075,8 @@ OK
 | Project | MeshWeaver |
 | Domain | Distributed Systems & Edge Computing |
 | Development Branch | Ameesha |
-| Latest Development Day | Day 21 |
-| Automated Tests Passed | 110 |
+| Latest Development Day | Day 22 |
+| Automated Tests Passed | 120 |
 
 ### Contributions
 
@@ -1888,6 +2103,6 @@ Python Development Internship.
 
 **Project Status: Active Development**
 
-**Last Updated: 1 December 2026**
+**Last Updated: 3 December 2026**
 
 </div>

@@ -17,7 +17,26 @@ class WorkerPool:
         "least_loaded",
     )
 
-    def __init__(self, strategy="round_robin"):
+    def __init__(
+        self,
+        strategy="round_robin",
+        backoff_initial=0.5,
+        backoff_max=8.0,
+    ):
+        self._validate_monitor_value(
+            backoff_initial, "Initial backoff"
+        )
+        self._validate_monitor_value(
+            backoff_max, "Maximum backoff"
+        )
+
+        if backoff_initial > backoff_max:
+            raise ValueError(
+                "Initial backoff cannot exceed maximum backoff"
+            )
+
+        self.backoff_initial = float(backoff_initial)
+        self.backoff_max = float(backoff_max)
         self._validate_strategy(strategy)
         self.strategy = strategy
         self.workers = {}
@@ -62,6 +81,10 @@ class WorkerPool:
                 "assigned": 0,
                 "successful": 0,
                 "failed": 0,
+                "reconnect_attempts": 0,
+                "reconnect_delay": 0.0,
+                "next_reconnect_at": 0.0,
+                "reconnect_skipped": 0,
             }
 
             logger.info(
@@ -71,18 +94,51 @@ class WorkerPool:
             return True
 
 
+    @staticmethod
+    def _now():
+        """Return monotonic event-loop time."""
+        return asyncio.get_running_loop().time()
+
+    def _reset_backoff(self, entry):
+        """Reset consecutive reconnection attempts."""
+        entry["reconnect_attempts"] = 0
+        entry["reconnect_delay"] = 0.0
+        entry["next_reconnect_at"] = 0.0
+
+    def _schedule_backoff(self, port, entry):
+        """Schedule the next reconnection attempt."""
+        previous = entry["reconnect_delay"]
+
+        delay = (
+            self.backoff_initial
+            if previous == 0
+            else min(previous * 2, self.backoff_max)
+        )
+
+        entry["reconnect_delay"] = delay
+        entry["next_reconnect_at"] = self._now() + delay
+
+        logger.info(
+            "Reconnection backoff | port=%s | delay=%.3fs",
+            port,
+            delay,
+        )
+
     async def _refresh_worker_health(
         self, port, entry, timeout
     ):
-        """Refresh worker health and reconnect when safe."""
+        """Refresh worker health with bounded reconnection backoff."""
 
-        pending = (
-            entry["assigned"]
-            - entry["successful"]
-            - entry["failed"]
-        )
+        pending = self._pending_tasks(entry)
 
         if entry["healthy"] is False and pending == 0:
+
+            if self._now() < entry["next_reconnect_at"]:
+                entry["reconnect_skipped"] += 1
+                return False
+
+            entry["reconnect_attempts"] += 1
+
             try:
                 transport, client = await start_client(
                     port=port
@@ -95,9 +151,8 @@ class WorkerPool:
 
                 old_transport.close()
 
-                logger.debug(
-                    "Worker client refreshed | port=%s",
-                    port,
+                healthy = await client.check_health(
+                    timeout=timeout
                 )
 
             except Exception:
@@ -105,11 +160,43 @@ class WorkerPool:
                     "Worker reconnection failed | port=%s",
                     port,
                 )
-                return False
+                healthy = False
 
-        return await entry["client"].check_health(
+            if healthy is True:
+                self._reset_backoff(entry)
+                return True
+
+            self._schedule_backoff(port, entry)
+            return False
+
+        healthy = await entry["client"].check_health(
             timeout=timeout
         )
+
+        if healthy is True:
+            self._reset_backoff(entry)
+
+        return healthy
+
+    def get_reconnection_status(self):
+        """Return per-worker reconnection backoff statistics."""
+
+        now = self._now()
+
+        return {
+            port: {
+                "healthy": entry["healthy"],
+                "attempts": entry["reconnect_attempts"],
+                "delay": entry["reconnect_delay"],
+                "retry_in": max(
+                    0.0,
+                    entry["next_reconnect_at"] - now,
+                ),
+                "skipped": entry["reconnect_skipped"],
+            }
+            for port, entry in self.workers.items()
+        }
+
 
     async def check_workers(self, timeout=1.0):
         """Check availability of all registered workers."""
@@ -140,6 +227,7 @@ class WorkerPool:
                 health[port] = current
 
                 if previous is not False and current is False:
+                    self._schedule_backoff(port, entry)
                     self.unavailable_events += 1
 
                     logger.warning(
