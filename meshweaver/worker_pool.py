@@ -12,6 +12,8 @@ logger = logging.getLogger(__name__)
 class WorkerPool:
     """Manage localhost workers using configurable scheduling."""
 
+    _HEALTH_CHECK_SKIPPED = object()
+
     SUPPORTED_STRATEGIES = (
         "round_robin",
         "least_loaded",
@@ -22,7 +24,19 @@ class WorkerPool:
         strategy="round_robin",
         backoff_initial=0.5,
         backoff_max=8.0,
+        failure_threshold=1,
     ):
+        if (
+            isinstance(failure_threshold, bool)
+            or not isinstance(failure_threshold, int)
+            or failure_threshold < 1
+        ):
+            raise ValueError(
+                "Failure threshold must be a positive integer"
+            )
+
+        self.failure_threshold = failure_threshold
+
         self._validate_monitor_value(
             backoff_initial, "Initial backoff"
         )
@@ -85,6 +99,8 @@ class WorkerPool:
                 "reconnect_delay": 0.0,
                 "next_reconnect_at": 0.0,
                 "reconnect_skipped": 0,
+                "consecutive_failures": 0,
+                "total_health_failures": 0,
             }
 
             logger.info(
@@ -135,7 +151,7 @@ class WorkerPool:
 
             if self._now() < entry["next_reconnect_at"]:
                 entry["reconnect_skipped"] += 1
-                return False
+                return self._HEALTH_CHECK_SKIPPED
 
             entry["reconnect_attempts"] += 1
 
@@ -198,6 +214,29 @@ class WorkerPool:
         }
 
 
+    def get_failure_status(self):
+        """Return per-worker consecutive failure statistics."""
+
+        return {
+            port: {
+                "healthy": entry["healthy"],
+                "consecutive_failures": entry.get(
+                    "consecutive_failures", 0
+                ),
+                "total_health_failures": entry.get(
+                    "total_health_failures", 0
+                ),
+                "failure_threshold": self.failure_threshold,
+                "suspect": (
+                    entry["healthy"] is True
+                    and entry.get(
+                        "consecutive_failures", 0
+                    ) > 0
+                ),
+            }
+            for port, entry in self.workers.items()
+        }
+
     async def check_workers(self, timeout=1.0):
         """Check availability of all registered workers."""
 
@@ -221,7 +260,40 @@ class WorkerPool:
                 entries, results
             ):
                 previous = entry["healthy"]
-                current = result is True
+
+                entry.setdefault("consecutive_failures", 0)
+                entry.setdefault("total_health_failures", 0)
+
+                if result is self._HEALTH_CHECK_SKIPPED:
+                    health[port] = previous
+                    continue
+
+                if result is True:
+                    entry["consecutive_failures"] = 0
+                    current = True
+
+                else:
+                    entry["consecutive_failures"] += 1
+                    entry["total_health_failures"] += 1
+
+                    failures = entry["consecutive_failures"]
+
+                    if previous is False:
+                        current = False
+
+                    elif failures >= self.failure_threshold:
+                        current = False
+
+                    else:
+                        current = previous
+
+                        logger.warning(
+                            "Worker heartbeat failure | "
+                            "port=%s | consecutive=%s/%s",
+                            port,
+                            failures,
+                            self.failure_threshold,
+                        )
 
                 entry["healthy"] = current
                 health[port] = current
@@ -378,6 +450,16 @@ class WorkerPool:
             "timeout": self.monitor_timeout,
             "cycles": self.monitor_cycles,
             "errors": self.monitor_errors,
+            "failure_threshold": self.failure_threshold,
+            "suspect_workers": sum(
+                entry["healthy"] is True
+                and entry.get("consecutive_failures", 0) > 0
+                for entry in self.workers.values()
+            ),
+            "total_health_failures": sum(
+                entry.get("total_health_failures", 0)
+                for entry in self.workers.values()
+            ),
             "registered_workers": len(self.workers),
             "healthy_workers": sum(
                 entry["healthy"] is True

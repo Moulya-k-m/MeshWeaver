@@ -10,8 +10,8 @@
 ![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python&logoColor=white)
 ![AsyncIO](https://img.shields.io/badge/AsyncIO-Asynchronous-purple)
 ![Protocol](https://img.shields.io/badge/Protocol-UDP-orange)
-![Tests](https://img.shields.io/badge/Tests-120_Passed-brightgreen)
-![Progress](https://img.shields.io/badge/Development-Day%2022-blue)
+![Tests](https://img.shields.io/badge/Tests-130_Passed-brightgreen)
+![Progress](https://img.shields.io/badge/Development-Day%2023-blue)
 ![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
 
 An asynchronous task execution broker designed to explore
@@ -196,7 +196,8 @@ MeshWeaver/
 │   ├── multi_worker_demo.py
 │   ├── monitoring_demo.py
 │   ├── scheduling_demo.py
-│   └── backoff_demo.py
+│   ├── backoff_demo.py
+│   └── failure_threshold_demo.py
 │
 ├── tests/
 │   ├── __init__.py
@@ -214,7 +215,8 @@ MeshWeaver/
 │   ├── test_worker_pool.py
 │   ├── test_worker_monitoring.py
 │   ├── test_scheduling.py
-│   └── test_reconnection_backoff.py
+│   ├── test_reconnection_backoff.py
+│   └── test_failure_threshold.py
 │
 ├── docs/
 │   ├── week1-progress.md
@@ -229,7 +231,8 @@ MeshWeaver/
 │   ├── nov29-progress.md
 │   ├── nov30-progress.md
 │   ├── dec01-progress.md
-│   └── dec02-progress.md
+│   ├── dec02-progress.md
+│   └── dec03-progress.md
 │
 ├── .gitignore
 ├── requirements.txt
@@ -1808,6 +1811,265 @@ DAY 22 BACKOFF DEMO COMPLETED
 
 </details>
 
+<details open>
+<summary><b>Day 23 - Consecutive Worker Failure Thresholds</b></summary>
+
+### Date: 3 December 2026
+
+#### Development Objective
+
+Introduce configurable consecutive worker failure thresholds
+to tolerate temporary heartbeat failures and improve
+worker availability tracking.
+
+#### Development Activities
+
+- Implemented configurable consecutive failure thresholds.
+- Added positive integer configuration validation.
+- Introduced per-worker consecutive failure counters.
+- Added cumulative health failure statistics.
+- Implemented suspect worker identification.
+- Preserved worker eligibility below the failure threshold.
+- Protected newly registered unchecked workers.
+- Distinguished cooldown skips from failed health checks.
+- Integrated failure thresholds with reconnection backoff.
+- Implemented successful heartbeat counter reset.
+- Extended worker monitoring statistics.
+- Added 10 dedicated automated tests.
+- Verified all 130 automated tests.
+- Completed live UDP integration testing.
+
+#### Configuration
+
+| Parameter | Default | Demo |
+|---|---:|---:|
+| Failure threshold | 1 | 3 |
+| Initial backoff | 0.5s | 0.2s |
+| Maximum backoff | 8.0s | 0.8s |
+| Scheduling strategy | Round Robin | Least Loaded |
+
+The default threshold of 1 preserves backward compatibility.
+
+#### Failure Detection Workflow
+
+```mermaid
+flowchart TD
+    A[Worker Health Check] --> B{Cooldown Skip?}
+    B -->|Yes| C[Preserve Counters and Availability]
+    B -->|No| D{Heartbeat Successful?}
+    D -->|Yes| E[Reset Consecutive Failures]
+    E --> F[Mark Worker Healthy]
+    D -->|No| G[Increment Failure Counters]
+    G --> H{Threshold Reached or Already Unavailable?}
+    H -->|No| I[Preserve Previous Availability]
+    H -->|Yes| J[Mark Worker Unavailable]
+    J --> K[Use Reconnection Backoff]
+    K --> L[Future Health Check]
+    C --> L
+    F --> L
+    I --> L
+    L --> A
+```
+
+#### Worker Availability
+
+Example using a failure threshold of 3:
+
+| Health Check | Consecutive Failures | Worker Status | Scheduling |
+|---|---:|---|---|
+| Successful heartbeat | 0 | Healthy | Eligible |
+| First failure | 1 | Suspect | Eligible |
+| Second failure | 2 | Suspect | Eligible |
+| Third failure | 3 | Unavailable | Excluded |
+| Cooldown skip | 3 | Unavailable | Excluded |
+| Successful recovery | 0 | Healthy | Eligible |
+
+This example applies to a previously healthy worker.
+
+Unchecked workers remain ineligible until their first
+successful health check.
+
+#### API Usage
+
+```python
+from meshweaver.worker_pool import WorkerPool
+
+pool = WorkerPool(
+    strategy="least_loaded",
+    failure_threshold=3,
+    backoff_initial=0.2,
+    backoff_max=0.8,
+)
+
+failure_status = pool.get_failure_status()
+
+monitoring_status = pool.get_monitoring_status()
+```
+
+#### Failure Statistics
+
+| Metric | Description |
+|---|---|
+| healthy | Current worker availability |
+| consecutive_failures | Consecutive failed health checks |
+| total_health_failures | Cumulative failed health checks |
+| failure_threshold | Configured failure limit |
+| suspect | Previously healthy worker below the failure threshold |
+
+#### Extended Monitoring Statistics
+
+| Metric | Description |
+|---|---|
+| failure_threshold | Configured failure threshold |
+| suspect_workers | Number of currently suspect workers |
+| total_health_failures | Cumulative failures across registered workers |
+
+#### Automated Testing
+
+| Test Scenario | Result |
+|---|---|
+| Default failure threshold | Passed |
+| Custom failure threshold | Passed |
+| Invalid threshold validation | Passed |
+| Single failure tolerance | Passed |
+| Consecutive threshold enforcement | Passed |
+| Successful heartbeat counter reset | Passed |
+| Unchecked worker protection | Passed |
+| Cooldown skip protection | Passed |
+| Recovery counter reset | Passed |
+| Monitoring failure statistics | Passed |
+
+| Metric | Result |
+|---|---:|
+| Previous tests | 120 |
+| New tests | 10 |
+| Total passed | 130 |
+| Failures | 0 |
+| Errors | 0 |
+| Pass rate | 100% |
+
+#### Live Integration Demonstration
+
+```bash
+python -m meshweaver.failure_threshold_demo
+```
+
+Two local UDP workers were registered.
+
+Worker 55281 was intentionally stopped after initial
+task execution.
+
+The worker remained eligible during the first two
+failed health checks and was marked unavailable after
+the third consecutive failure.
+
+#### Failure Detection Visualization
+
+```mermaid
+xychart-beta
+    title "Consecutive Worker Failure Detection"
+    x-axis ["Initial", "Failure 1", "Failure 2", "Failure 3", "Cooldown", "Recovery"]
+    y-axis "Consecutive Failures" 0 --> 4
+    line [0, 1, 2, 3, 3, 0]
+    line [3, 3, 3, 3, 3, 3]
+```
+
+#### Actual Demonstration Results
+
+```text
+Registered workers: [55281, 55283]
+Failure threshold: 3
+
+Initial results: [1, 4, 9, 16]
+
+Health check failure 1/3
+Worker remains eligible but is marked suspect.
+
+Health check failure 2/3
+Worker remains eligible but is marked suspect.
+
+Health check failure 3/3
+Failure threshold reached. Worker is unavailable.
+
+Failures before cooldown: 3
+Failures after cooldown: 3
+Cooldown does not count as a failure.
+
+Healthy worker results: [25, 36]
+
+Restarted worker: 55281
+Recovered health: {55281: True, 55283: True}
+
+Post-recovery results: [49, 64, 81, 100]
+
+Total successful tasks: 10
+All demonstration assertions passed.
+
+Pool closed: True
+Worker shutdown completed.
+
+DAY 23 DEMONSTRATION COMPLETED
+```
+
+#### Final Worker Distribution
+
+| Worker Port | Assigned | Successful | Failed | Pending |
+|---|---:|---:|---:|---:|
+| 55281 | 4 | 4 | 0 | 0 |
+| 55283 | 6 | 6 | 0 | 0 |
+| Total | 10 | 10 | 0 | 0 |
+
+```mermaid
+pie showData
+    title Successful Task Distribution
+    "Worker 55281" : 4
+    "Worker 55283" : 6
+```
+
+#### Final Integration Statistics
+
+| Metric | Result |
+|---|---:|
+| Registered workers | 2 |
+| Healthy workers | 2 |
+| Suspect workers | 0 |
+| Unavailable workers | 0 |
+| Total health failures | 3 |
+| Unavailable events | 1 |
+| Recovery events | 1 |
+| Successful tasks | 10 |
+| Failed tasks | 0 |
+| Pending tasks | 0 |
+
+The demonstration uses manually triggered health checks.
+The background monitoring loop was not started.
+
+#### Current Limitations
+
+- Higher thresholds may delay actual outage detection.
+- Suspect workers remain eligible until the threshold is reached.
+- Tasks assigned to an actually failed suspect worker may fail.
+- The demonstration avoids task submission during the suspect period.
+- Worker processes require external restart.
+- Recovery detection depends on health checks.
+- Failed tasks are not automatically replayed.
+- Live integration testing uses local UDP communication.
+
+#### Files Updated
+
+- `meshweaver/worker_pool.py`
+- `meshweaver/failure_threshold_demo.py`
+- `tests/test_failure_threshold.py`
+- `docs/dec03-progress.md`
+- `README.md`
+
+**Status:** Implementation and testing completed
+
+[View Day 23 Documentation](docs/dec03-progress.md)
+
+</details>
+
+
 
 ---
 
@@ -1865,6 +2127,13 @@ python -m meshweaver.scheduling_demo
 python -m meshweaver.backoff_demo
 ```
 
+### Consecutive Worker Failure Threshold Demo
+
+```bash
+python -m meshweaver.failure_threshold_demo
+```
+
+
 
 ### Scheduling API Usage
 
@@ -1908,19 +2177,20 @@ Equal workloads are resolved using round-robin rotation.
 | Nov 30 | Automatic Worker Monitoring | 10 | 100 |
 | Dec 1 | Load-Aware Scheduling | 10 | 110 |
 | Dec 2 | Exponential Reconnection Backoff | 10 | 120 |
+| Dec 3 | Consecutive Worker Failure Thresholds | 10 | 130 |
 
 ```mermaid
 xychart-beta
     title "Automated Testing Growth"
-    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2"]
-    y-axis "Passed Tests" 0 --> 120
-    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110, 120]
+    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2", "Dec 3"]
+    y-axis "Passed Tests" 0 --> 130
+    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130]
 ```
 
 ### Latest Test Execution
 
 ```text
-Ran 120 tests in 18.592s
+Ran 130 tests in 18.948s
 
 OK
 ```
@@ -1942,7 +2212,8 @@ OK
 | Automatic Worker Monitoring | 10 | Passed |
 | Load-Aware Scheduling | 10 | Passed |
 | Exponential Reconnection Backoff | 10 | Passed |
-| **Total** | **120** | **Passed** |
+| Consecutive Worker Failure Thresholds | 10 | Passed |
+| **Total** | **130** | **Passed** |
 
 ---
 
@@ -2006,7 +2277,17 @@ OK
 - [x] Per-worker reconnection metrics
 - [x] Backoff integration demonstration
 - [x] 120 automated tests milestone
-- [ ] Consecutive worker failure thresholds
+- [x] Consecutive worker failure thresholds
+- [x] Configurable failure threshold validation
+- [x] Per-worker consecutive failure counters
+- [x] Cumulative health failure statistics
+- [x] Suspect worker identification
+- [x] Unchecked worker protection
+- [x] Cooldown skip protection
+- [x] Successful heartbeat counter reset
+- [x] Extended failure monitoring statistics
+- [x] Failure threshold integration demonstration
+- [x] 130 automated tests milestone
 - [ ] Pool-level cancellation and status routing
 - [ ] Extended integration testing
 - [ ] Final project documentation
@@ -2062,6 +2343,7 @@ OK
 - [November 30 Progress](docs/nov30-progress.md)
 - [December 1 Progress](docs/dec01-progress.md)
 - [December 2 Progress](docs/dec02-progress.md)
+- [December 3 Progress](docs/dec03-progress.md)
 
 ---
 
@@ -2075,8 +2357,8 @@ OK
 | Project | MeshWeaver |
 | Domain | Distributed Systems & Edge Computing |
 | Development Branch | Ameesha |
-| Latest Development Day | Day 22 |
-| Automated Tests Passed | 120 |
+| Latest Development Day | Day 23 |
+| Automated Tests Passed | 130 |
 
 ### Contributions
 
