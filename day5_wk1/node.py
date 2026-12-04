@@ -196,15 +196,12 @@ class Node:
             )
 
             if peer:
-
                 logging.info(
                     "PEER LOAD SCORE: %.2f | PEER: %s",
                     peer["load_score"],
                     peer["node_id"][:8]
                 )
-
             else:
-
                 logging.info("NO ELIGIBLE PEER FOUND")
 
             # Attempt remote forwarding when peer is less loaded.
@@ -213,7 +210,6 @@ class Node:
                 task_id = uuid.uuid4().hex[:8]
 
                 try:
-
                     logging.info(
                         "Attempting to forward task %s to peer %s",
                         task_id,
@@ -240,7 +236,6 @@ class Node:
                             "node_id": peer["node_id"],
                         }
 
-                        # Record successful forwarding.
                         self.routing_logger.record(
                             task_id=task_id,
                             node_id=self.node_id,
@@ -285,11 +280,15 @@ class Node:
 
             elif peer:
 
-                fallback_reason = "Local node had an equal or lower load score"
+                fallback_reason = (
+                    "Local node had an equal or lower load score"
+                )
 
             else:
 
-                fallback_reason = "No eligible peer with a fresh load report"
+                fallback_reason = (
+                    "No eligible peer with a fresh load report"
+                )
 
             # Fall back to local task execution.
             logging.info(
@@ -302,7 +301,6 @@ class Node:
                 origin=self.node_id,
             )
 
-            # Record the actual local task ID and routing decision.
             self.routing_logger.record(
                 task_id=task_id,
                 node_id=self.node_id,
@@ -367,7 +365,6 @@ class Node:
             if remote:
 
                 try:
-
                     return await self.request_peer(
                         remote["host"],
                         remote["tcp_port"],
@@ -421,13 +418,11 @@ class Node:
     async def handle_client(self, reader, writer):
 
         try:
-
             while True:
 
                 req = await read_msg(reader)
 
                 if not verify(req):
-
                     logging.warning(
                         "Rejected message with invalid HMAC signature"
                     )
@@ -502,7 +497,7 @@ class Node:
             )
 
             logging.info(
-                "Node %s started | TCP: %d | UDP: %d|PID: %d",
+                "Node %s started | TCP: %d | UDP: %d | PID: %d",
                 self.node_id[:8],
                 self.tcp_port,
                 self.udp_port,
@@ -515,9 +510,10 @@ class Node:
                     self.store.recovered,
                 )
 
+            # Corrected: TaskStore does not define self.store.restored.
             logging.info(
-                "Total tasks restored: %d",
-                self.store.restored,
+                "Total tasks currently in store: %d",
+                len(self.store.tasks),
             )
 
             gossip_task = asyncio.create_task(
@@ -525,7 +521,10 @@ class Node:
             )
 
             discovery_task = asyncio.create_task(
-                self.discovery.beacon_loop(SEED_PORTS)
+                self.discovery.beacon_loop(
+                    SEED_PORTS,
+                    interval=0.5,
+                )
             )
 
             reaper_task = asyncio.create_task(
