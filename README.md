@@ -1,12 +1,13 @@
 # 🕸️ MeshWeaver
+
 ### Zero-Dependency P2P Async Task Broker
 
 **A Decentralized Task Processing System Built with Python**
 
-![Python](https://img.shields.io/badge/Python-3.x-blue?logo=python)
-![Architecture](https://img.shields.io/badge/Architecture-Peer--to--Peer-purple)
-![Domain](https://img.shields.io/badge/Domain-Distributed%20Systems-orange)
-![Status](https://img.shields.io/badge/Status-Week%204%20Completed-success)
+
+
+\
+
 
 ---
 
@@ -28,6 +29,7 @@ By considering node reliability, available resources, execution performance, and
 - Enable remote task execution with local fallback.
 - Maintain persistent execution history and task analytics.
 - Detect node failures and recover unfinished tasks.
+- Implement timeout detection and bounded retry management.
 - Improve fault tolerance and distributed task coordination.
 - Validate task processing through stress testing and automated tests.
 
@@ -56,6 +58,10 @@ flowchart TD
     P[Failure Detection] --> Q[Task Recovery]
     Q --> R[Task Reassignment]
     R --> H
+    K --> S[Timeout Detection]
+    S --> T[Retry Management]
+    T --> U[Task Requeueing]
+    U --> H
 ```
 
 ### How It Works
@@ -69,28 +75,33 @@ flowchart TD
 7. **Execution Tracking:** Task submissions, assignments, completions, and failures are recorded.
 8. **Reliability Analysis:** Historical execution data helps evaluate node reliability.
 9. **Failure Recovery:** Unfinished tasks from failed nodes can be requeued and reassigned within configured retry limits.
-10. **Stress Testing:** Concurrent workers process submitted tasks to validate distribution, completion, and recovery behavior.
+10. **Timeout Management:** Tasks exceeding their execution timeout can be requeued when retry limits permit.
+11. **Stress Testing:** Concurrent workers process submitted tasks to validate distribution, completion, and recovery behavior.
 
 ## ✨ Key Features
 
-| Feature | Description |
-|---|---|
-| Peer-to-Peer Communication | Decentralized communication using UDP and TCP |
-| Peer Discovery | Bootstrap-based discovery of available nodes |
-| Kademlia-Style Routing | Node identification, routing tables, and FIND_NODE lookup |
-| Resource Monitoring | CPU, RAM, and active-task monitoring |
-| Resource Gossip | Asynchronous exchange of resource information |
-| Secure Resource Reports | HMAC-SHA256-based message authentication |
-| Failure Detection | Identification and cleanup of unavailable peers |
+| Feature                      | Description                                                          |
+| ---------------------------- | -------------------------------------------------------------------- |
+| Peer-to-Peer Communication   | Decentralized communication using UDP and TCP                        |
+| Peer Discovery               | Bootstrap-based discovery of available nodes                         |
+| Kademlia-Style Routing       | Node identification, routing tables, and FIND_NODE lookup            |
+| Resource Monitoring          | CPU, RAM, and active-task monitoring                                 |
+| Resource Gossip              | Asynchronous exchange of resource information                        |
+| Secure Resource Reports      | HMAC-SHA256-based message authentication                             |
+| Failure Detection            | Identification and cleanup of unavailable peers                      |
 | Reliability-Aware Scheduling | Node selection using historical reliability and resource information |
-| Load-Aware Scheduling | Workload-based adjustment of scheduling scores |
-| Remote Task Execution | Dispatch and execution of tasks on remote nodes |
-| Local Fallback | Local execution when no eligible remote node is available |
-| Execution Tracking | Persistent records of task execution events |
-| Task Analytics | Analysis of execution history and performance |
-| Node Reliability | Classification of nodes based on historical success rates |
-| Bounded Task Recovery | Requeueing unfinished tasks with retry limit enforcement |
-| Multi-Worker Stress Testing | Concurrent task processing and worker distribution validation |
+| Load-Aware Scheduling        | Workload-based adjustment of scheduling scores                       |
+| Remote Task Execution        | Dispatch and execution of tasks on remote nodes                      |
+| Local Fallback               | Local execution when no eligible remote node is available            |
+| Execution Tracking           | Persistent records of task execution events                          |
+| Task Analytics               | Analysis of execution history and performance                        |
+| Node Reliability             | Classification of nodes based on historical success rates            |
+| Bounded Task Recovery        | Requeueing unfinished tasks with retry limit enforcement             |
+| Multi-Worker Stress Testing  | Concurrent task processing and worker distribution validation        |
+| Task Timeout Detection       | Identification of tasks exceeding configured execution time          |
+| Automatic Task Requeueing    | Requeueing eligible timed-out tasks                                  |
+| Retry Management             | Enforcement of maximum retry limits                                  |
+| Worker Reassignment          | Allowing another worker to claim a requeued task                     |
 
 ## 🧠 Intelligent Scheduling
 
@@ -133,6 +144,9 @@ The system includes mechanisms to handle node failures and reduce the impact of 
 - Marks tasks as FAILED when retry limits are exhausted.
 - Prevents completed tasks from being unnecessarily recovered.
 - Supports reassignment of recovered tasks to another worker.
+- Detects tasks that exceed their configured execution timeout.
+- Requeues eligible timed-out tasks for another execution attempt.
+- Prevents infinite retries through maximum retry enforcement.
 
 These mechanisms help improve task continuity in a distributed environment.
 
@@ -144,24 +158,24 @@ The stress-testing module uses the existing MeshWeaver `TaskStore` and processes
 
 ### Stress Test Configuration
 
-| Parameter | Value |
-|---|---:|
-| Tasks submitted | 200 |
-| Worker nodes | 4 |
-| Tasks per worker | 50 |
-| Total tasks completed | 200 |
+| Parameter             | Value |
+| --------------------- | ----: |
+| Tasks submitted       |   200 |
+| Worker nodes          |     4 |
+| Tasks per worker      |    50 |
+| Total tasks completed |   200 |
 
 ### Verified Results
 
-| Metric | Result |
-|---|---:|
-| Task completion | 200/200 |
-| Node 1 distribution | 50 |
-| Node 2 distribution | 50 |
-| Node 3 distribution | 50 |
-| Node 4 distribution | 50 |
-| Execution time | 0.1125 seconds |
-| Throughput | 1,777.32 tasks/second |
+| Metric              |                Result |
+| ------------------- | --------------------: |
+| Task completion     |               200/200 |
+| Node 1 distribution |                    50 |
+| Node 2 distribution |                    50 |
+| Node 3 distribution |                    50 |
+| Node 4 distribution |                    50 |
+| Execution time      |        0.1125 seconds |
+| Throughput          | 1,777.32 tasks/second |
 
 ### Day 24 Test Coverage
 
@@ -174,31 +188,66 @@ The stress-testing module uses the existing MeshWeaver `TaskStore` and processes
 
 *Note: This is an in-process concurrent-worker stress test using TaskStore. It does not represent a four-machine network benchmark or real distributed network stress test.*
 
+## ⏱️ Day 25 – Distributed Task Timeout and Retry Management
+
+Day 25 introduces timeout handling for distributed task execution, preventing tasks from remaining in the RUNNING state indefinitely.
+
+### Key Implementations
+
+- **Timeout Detection:** Identifies tasks that exceed their allowed execution time.
+- **Automatic Requeueing:** Moves eligible timed-out tasks back to the pending queue.
+- **Worker Reassignment:** Allows another available worker to claim a requeued task.
+- **Retry Management:** Enforces maximum retry limits to prevent infinite execution attempts.
+- **Completion Protection:** Ensures completed tasks are not unnecessarily requeued.
+- **Timeout Validation:** Rejects invalid timeout configurations.
+
+### Workflow
+
+1. A worker claims a task and begins execution.
+2. The task remains in the RUNNING state during execution.
+3. If execution exceeds the configured timeout, it is identified as timed out.
+4. The task is requeued if another attempt is permitted.
+5. Another worker can claim the requeued task.
+6. The maximum retry limit prevents endless retries.
+
+### Day 25 Test Coverage
+
+| Test Case                                 | Result |
+| ----------------------------------------- | ------ |
+| Timed-out task is requeued                | PASS   |
+| Non-timed-out task is not requeued        | PASS   |
+| Another worker can claim a timed-out task | PASS   |
+| Maximum retry limit is respected          | PASS   |
+| Completed task is not requeued            | PASS   |
+| Invalid timeout is rejected               | PASS   |
+
+**Day 25 test result: 6/6 tests passed.**
+
 ## 🛠️ Technology Stack
 
-| Technology | Usage |
-|---|---|
-| Python | Core implementation |
-| asyncio | Asynchronous operations |
-| UDP / TCP | Network communication |
-| JSON | Message encoding |
-| cloudpickle | Function serialization |
-| HMAC-SHA256 | Message authentication |
-| SHA-1 | Node identifiers |
-| JSONL | Persistent logs and execution history |
-| pytest | Testing and validation |
-| Git & GitHub | Version control |
+| Technology   | Usage                                 |
+| ------------ | ------------------------------------- |
+| Python       | Core implementation                   |
+| asyncio      | Asynchronous operations               |
+| UDP / TCP    | Network communication                 |
+| JSON         | Message encoding                      |
+| cloudpickle  | Function serialization                |
+| HMAC-SHA256  | Message authentication                |
+| SHA-1        | Node identifiers                      |
+| JSONL        | Persistent logs and execution history |
+| pytest       | Testing and validation                |
+| Git & GitHub | Version control                       |
 
 ## 📅 Development Progress
 
 MeshWeaver was developed incrementally across four development weeks, with each milestone introducing and validating additional distributed-system capabilities.
 
-| Development Phase | Focus | Status |
-|---|---|---|
-| Week 1 | Communication and core node foundations | Completed |
-| Week 2 | Peer discovery, routing, and resource coordination | Completed |
-| Week 3 | Routing reliability, analytics, and adaptive scheduling | Completed |
-| Week 4 | Scheduler integration, distributed execution, recovery, and stress testing | Completed |
+| Development Phase | Focus                                                                          | Status                   |
+| ----------------- | ------------------------------------------------------------------------------ | ------------------------ |
+| Week 1            | Communication and core node foundations                                        | Completed                |
+| Week 2            | Peer discovery, routing, and resource coordination                             | Completed                |
+| Week 3            | Routing reliability, analytics, and adaptive scheduling                        | Completed                |
+| Week 4            | Scheduler integration, distributed execution, recovery, and timeout management | Completed through Day 25 |
 
 ### Development Milestones
 
@@ -231,28 +280,34 @@ MeshWeaver was developed incrementally across four development weeks, with each 
 **Week 4 – Task Coordination, Recovery, and Stress Testing**
 
 **Day 19 – Reliability-Aware Scheduling**
+
 - Introduced weighted node selection based on reliability, CPU, RAM, and execution performance.
 - Added dead-node and stale-report filtering.
 
 **Day 20 – Scheduler Integration and Remote Dispatch**
+
 - Connected scheduling with live peer information.
 - Integrated remote task execution and local fallback.
 
 **Day 21 – Execution Tracking and Coordinator**
+
 - Integrated persistent execution tracking with task dispatch.
 - Developed a unified coordinator connecting scheduling, dispatching, and reliability updates.
 
 **Day 22 – Bounded Task Recovery**
+
 - Implemented recovery of unfinished tasks assigned to failed nodes.
 - Added retry management and maximum retry enforcement.
 - Added tests for reassignment and recovery exclusions.
 
 **Day 23 – Load-Aware Reliability Scheduling**
+
 - Extended reliability-aware scheduling with active-task workload information.
 - Introduced configurable and capped workload penalties.
 - Added tests for load-based node selection and scheduler behavior.
 
 **Day 24 – Multi-Worker Stress Testing**
+
 - Created a stress-testing module using the existing TaskStore.
 - Submitted and processed 200 tasks using four concurrent workers.
 - Validated task distribution and completion.
@@ -260,9 +315,19 @@ MeshWeaver was developed incrementally across four development weeks, with each 
 - Recorded execution time and task throughput.
 - Achieved 200/200 task completion in the stress test.
 
+**Day 25 – Distributed Task Timeout and Retry Management**
+
+- Implemented timeout detection for long-running tasks.
+- Added automatic requeueing of eligible timed-out tasks.
+- Validated task reassignment to another worker.
+- Enforced maximum retry limits.
+- Ensured completed tasks are not requeued.
+- Added validation for invalid timeout configurations.
+- Successfully passed all six Day 25 tests.
+
 ## 🧪 Testing and Validation
 
-MeshWeaver uses `pytest` for automated testing.
+MeshWeaver uses `pytest` for automated testing and validation of its components.
 
 ### Run the Complete Test Suite
 
@@ -279,6 +344,7 @@ python -m pytest day21_wk4 -v
 python -m pytest day22_wk4 -v
 python -m pytest day23_wk4 -v
 python -m pytest day24_wk4 -v
+python -m pytest day25_wk4 -v
 ```
 
 ### Run the Day 24 Stress Test
@@ -289,16 +355,25 @@ python -m day24_wk4.stress_test
 
 ### Verified Milestone Results
 
-| Milestone | Verified Result |
-|---|---|
-| Day 22 Recovery | 5 tests passed |
-| Day 23 Load-Aware Scheduling | 9 tests passed |
-| Day 24 Stress Testing | 4 tests passed |
-| Day 24 Task Processing | 200/200 tasks completed |
-| Three-Node Integration | Previously verified |
-| Remote Execution and Local Fallback | Previously verified |
+| Milestone                    | Verified Result           |
+| ---------------------------- | ------------------------- |
+| Day 22 Recovery              | 5 tests passed            |
+| Day 23 Load-Aware Scheduling | 9 tests passed            |
+| Day 24 Stress Testing        | 4 tests passed            |
+| Day 24 Task Processing       | 200/200 tasks completed   |
+| Day 25 Timeout Management    | 6 tests passed            |
+| Three-Node Integration       | 1 integration test passed |
+| Full Regression Suite        | 119 tests passed          |
 
-The full regression suite should be run again after the latest Day 24 changes before reporting an updated overall test count.
+\<details> \<summary>Latest full regression result\</summary>
+
+```text
+119 passed in 18.02s
+```
+
+All 119 tests passed with no failures in the latest reported full-suite run.
+
+\</details>
 
 ## 🚀 Installation and Setup
 
@@ -329,13 +404,21 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-### 5. Install Dependencies
+### 5. Configure the Environment
+
+Set the required message authentication secret:
+
+```powershell
+$env:MESHWEAVER_SECRET = "your-secret-key"
+```
+
+### 6. Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 6. Run the Tests
+### 7. Run the Tests
 
 ```bash
 python -m pytest -v
@@ -360,26 +443,30 @@ python -m pytest -v
 - [x] In-process concurrent-worker task distribution validation
 - [x] In-process task recovery validation
 - [x] 200-task stress test
+- [x] Task timeout detection
+- [x] Automatic task requeueing
+- [x] Timeout retry-limit enforcement
 - [ ] Real multi-machine network stress testing
 - [ ] Larger-scale cluster benchmarking
 - [ ] Expanded end-to-end network failure testing
 
 ## 👩‍💻 Project Information
 
-| Detail | Information |
-|---|---|
-| Project | MeshWeaver |
-| Organization | Infotact Solutions |
-| Domain | Distributed Systems & Edge Computing |
-| Language | Python |
-| Architecture | Decentralized Peer-to-Peer |
-| Development Branch | Navya |
-| Current Milestone | Day 24 |
-| Repository | [Moulya-k-m/MeshWeaver](https://github.com/Moulya-k-m/MeshWeaver) |
+| Detail                  | Information                                                       |
+| ----------------------- | ----------------------------------------------------------------- |
+| Project                 | MeshWeaver                                                        |
+| Organization            | Infotact Solutions                                                |
+| Domain                  | Distributed Systems & Edge Computing                              |
+| Language                | Python                                                            |
+| Architecture            | Decentralized Peer-to-Peer                                        |
+| Development Branch      | Navya                                                             |
+| Current Milestone       | Day 25                                                            |
+| Latest Full Test Result | 119 passed                                                        |
+| Repository              | [Moulya-k-m/MeshWeaver](https://github.com/Moulya-k-m/MeshWeaver) |
 
 ---
 
-<div align="center">
+\<div align="center">
 
 ### 🕸️ MeshWeaver
 
@@ -389,6 +476,6 @@ python -m pytest -v
 
 Developed as part of the Infotact Solutions internship project.
 
-**Week 4 Completed · Day 24**
+**Week 4 Completed · Day 25**
 
-</div>
+\</div>
