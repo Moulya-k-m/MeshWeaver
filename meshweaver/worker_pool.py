@@ -801,6 +801,55 @@ class WorkerPool:
             retries=retries,
         )
 
+
+    async def query_task_status(
+        self, task_id, timeout=1.0, retries=2
+    ):
+        """Retrieve remote status for a tracked task."""
+
+        self._validate_task_id(task_id)
+
+        self._validate_monitor_value(
+            timeout, "Status query timeout"
+        )
+
+        if (
+            isinstance(retries, bool)
+            or not isinstance(retries, int)
+            or retries < 0
+        ):
+            raise ValueError("Invalid retry count")
+
+        async with self.lock:
+
+            if self.closed:
+                raise RuntimeError("Worker pool is closed")
+
+            route = self.task_routes.get(task_id)
+
+            if route is None:
+                return None
+
+            entry = self.workers.get(route["port"])
+
+            if (
+                entry is None
+                or entry["client"] is not route["client"]
+            ):
+                raise RuntimeError(
+                    "Original task connection unavailable"
+                )
+
+            client = route["client"]
+
+            status = await client.query_task_status(
+                task_id,
+                timeout=timeout,
+                retries=retries,
+            )
+
+            return status
+
     def get_worker_stats(self):
         """Return worker health and distribution metrics."""
 

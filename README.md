@@ -10,8 +10,8 @@
 ![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python&logoColor=white)
 ![AsyncIO](https://img.shields.io/badge/AsyncIO-Asynchronous-purple)
 ![Protocol](https://img.shields.io/badge/Protocol-UDP-orange)
-![Tests](https://img.shields.io/badge/Tests-140_Passed-brightgreen)
-![Progress](https://img.shields.io/badge/Development-Day%2024-blue)
+![Tests](https://img.shields.io/badge/Tests-150_Passed-brightgreen)
+![Progress](https://img.shields.io/badge/Development-Day%2025-blue)
 ![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
 
 An asynchronous task execution broker designed to explore
@@ -198,7 +198,8 @@ MeshWeaver/
 │   ├── scheduling_demo.py
 │   ├── backoff_demo.py
 │   ├── failure_threshold_demo.py
-│   └── pool_cancellation_demo.py
+│   ├── pool_cancellation_demo.py
+│   └── pool_status_demo.py
 │
 ├── tests/
 │   ├── __init__.py
@@ -218,7 +219,8 @@ MeshWeaver/
 │   ├── test_scheduling.py
 │   ├── test_reconnection_backoff.py
 │   ├── test_failure_threshold.py
-│   └── test_pool_cancellation.py
+│   ├── test_pool_cancellation.py
+│   └── test_pool_status.py
 │
 ├── docs/
 │   ├── week1-progress.md
@@ -235,7 +237,8 @@ MeshWeaver/
 │   ├── dec01-progress.md
 │   ├── dec02-progress.md
 │   ├── dec03-progress.md
-│   └── dec04-progress.md
+│   ├── dec04-progress.md
+│   └── dec05-progress.md
 │
 ├── .gitignore
 ├── requirements.txt
@@ -2335,6 +2338,320 @@ The second series represents successful tasks.
 
 </details>
 
+<details open>
+<summary><b>Day 25 - Pool-Level Task Status Routing</b></summary>
+
+### Planned Date: 5 December 2026
+
+### Implementation Date: 6 December 2026
+
+### Development Objective
+
+Implement a unified worker pool interface
+for querying remote task lifecycle states.
+
+Applications can retrieve task status without
+manually identifying the assigned worker.
+
+### Development Activities
+
+- Implemented pool-level query_task_status().
+- Reused the existing broker status query protocol.
+- Integrated queries with the task routing registry.
+- Preserved original client connection identity.
+- Supported active and completed tracked submissions.
+- Added invalid task identifier validation.
+- Added timeout and retry validation.
+- Implemented unknown task handling.
+- Preserved status timeout propagation.
+- Added closed pool protection.
+- Added 10 dedicated automated tests.
+- Verified all 150 automated tests.
+- Completed live multi-worker UDP testing.
+- Verified five remote lifecycle states.
+
+### System Architecture
+
+```mermaid
+flowchart TD
+    A[Application] --> B[Worker Pool]
+    B --> C[Task Routing Registry]
+    C --> D[Original Client Connection]
+    D --> E[UDP Status Request]
+    E --> F[Assigned Worker]
+    F --> G[Task State Registry]
+    G --> H[Status Response]
+    H --> D
+    D --> B
+    B --> A
+```
+
+### Task Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> SUBMITTED
+    SUBMITTED --> QUEUED
+    QUEUED --> RUNNING
+    QUEUED --> CANCELLED
+    RUNNING --> COMPLETED
+    RUNNING --> FAILED
+    RUNNING --> CANCELLED
+    COMPLETED --> [*]
+    FAILED --> [*]
+    CANCELLED --> [*]
+```
+
+### Verified Remote Task States
+
+| State | Live Verification |
+|---|---|
+| QUEUED | Passed |
+| RUNNING | Passed |
+| COMPLETED | Passed |
+| FAILED | Passed |
+| CANCELLED | Passed |
+
+SUBMITTED is part of the existing lifecycle
+but was not independently captured during
+the live demonstration.
+
+### API Reference
+
+| Method | Description |
+|---|---|
+| submit_tracked() | Return task ID and submission handle |
+| get_task_worker() | Retrieve assigned worker port |
+| get_active_task_ids() | Retrieve active tracked tasks |
+| cancel_task() | Route remote cancellation |
+| query_task_status() | Retrieve remote task status |
+
+### Example Usage
+
+```python
+task_id, submission = await pool.submit_tracked(
+    slow_square,
+    5,
+    timeout=8.0,
+)
+
+status = await pool.query_task_status(task_id)
+
+print("Task status:", status)
+
+result = await submission
+
+final_status = await pool.query_task_status(task_id)
+
+print("Result:", result)
+print("Final status:", final_status)
+```
+
+An immediate status query may return None
+before the worker registers the task.
+
+### Status Query Workflow
+
+```mermaid
+flowchart TD
+    A[Status Query] --> B{Valid Parameters?}
+    B -->|No| C[Raise ValueError]
+    B -->|Yes| D{Pool Open?}
+    D -->|No| E[Raise RuntimeError]
+    D -->|Yes| F{Known Task Route?}
+    F -->|No| G[Return None]
+    F -->|Yes| H{Original Client Available?}
+    H -->|No| E
+    H -->|Yes| I[Send UDP Status Request]
+    I --> J[Assigned Worker]
+    J --> K[Remote Status Response]
+```
+
+### Query Behaviour
+
+| Scenario | Behaviour |
+|---|---|
+| Invalid task ID | ValueError |
+| Invalid timeout or retries | ValueError |
+| Unknown task route | None |
+| Closed worker pool | RuntimeError |
+| Original client replaced | RuntimeError |
+| Response timeout | TimeoutError |
+| Valid remote task | Status response |
+
+### Automated Testing
+
+| Test Scenario | Result |
+|---|---|
+| Correct status routing | Passed |
+| Running status | Passed |
+| Completed status | Passed |
+| Failed status | Passed |
+| Cancelled status | Passed |
+| Unknown task status | Passed |
+| Invalid query parameters | Passed |
+| Original client protection | Passed |
+| Status timeout propagation | Passed |
+| Closed pool status query | Passed |
+
+### Dedicated Test Results
+
+```text
+Ran 10 tests in 0.159s
+
+OK
+```
+
+### Regression Test Results
+
+```text
+Ran 150 tests in 19.270s
+
+OK
+```
+
+| Metric | Result |
+|---|---:|
+| Previous tests | 140 |
+| New tests | 10 |
+| Total passed | 150 |
+| Failures | 0 |
+| Errors | 0 |
+
+### Live Demonstration
+
+```bash
+python -m meshweaver.pool_status_demo
+```
+
+Two UDP workers were configured with one
+concurrent execution slot and five queue slots.
+
+### Actual Demonstration Results
+
+Selected output from the successful demonstration:
+
+```text
+MESHWEAVER - DAY 25
+POOL-LEVEL TASK STATUS ROUTING
+
+Registered workers: [63335, 63337]
+Initial health: {63335: True, 63337: True}
+
+First task state: RUNNING
+Second task state: RUNNING
+
+Queued task state: QUEUED
+Queued task started_at: None
+
+Cancellation accepted: True
+Cancellation response: Task cancelled
+Cancelled task state: CANCELLED
+
+Expected failure: ValueError: Intentional failure
+Failed task state: FAILED
+Failure details: ValueError: Intentional failure
+
+First task result: 25
+First task final state: COMPLETED
+
+Queued task result: 49
+Queued task final state: COMPLETED
+
+Unknown task status: None
+Invalid task ID rejected: Invalid task id
+
+New task results: [64, 81, 100, 121]
+
+Total assigned tasks: 8
+Successful tasks: 6
+Unsuccessful tasks: 2
+
+Intentional cancellations: 1
+Intentional execution failures: 1
+
+Remaining active tracked tasks: []
+
+All demonstration assertions passed.
+
+Pool closed: True
+Worker shutdown completed.
+
+DAY 25 DEMONSTRATION COMPLETED
+```
+
+### Worker Distribution
+
+| Worker | Assigned | Successful | Unsuccessful | Pending |
+|---|---:|---:|---:|---:|
+| 63335 | 4 | 4 | 0 | 0 |
+| 63337 | 4 | 2 | 2 | 0 |
+| Total | 8 | 6 | 2 | 0 |
+
+The two unsuccessful submissions were
+intentional test outcomes.
+
+### Task Execution Outcomes
+
+```mermaid
+pie showData
+    title Task Execution Outcomes
+    "Successful tasks" : 6
+    "Intentional cancellation" : 1
+    "Intentional execution failure" : 1
+```
+
+### Worker Task Distribution
+
+```mermaid
+xychart-beta
+    title "Worker Task Distribution"
+    x-axis ["Worker 63335", "Worker 63337"]
+    y-axis "Tasks" 0 --> 5
+    bar [4, 4]
+    bar [4, 2]
+```
+
+The first series represents assigned tasks.
+The second represents successful tasks.
+
+### Technical Learning
+
+- Remote task lifecycle management.
+- Distributed status query protocols.
+- Asynchronous request-response communication.
+- Task-to-worker routing.
+- Client connection ownership.
+- Remote exception propagation.
+- Asyncio synchronization.
+- Multi-worker integration testing.
+
+### Current Limitations
+
+- Status queries require tracked submissions.
+- Completed task routes remain in memory.
+- Remote task history is bounded.
+- Replaced connections cannot preserve task ownership.
+- Immediate queries may precede task registration.
+- Status queries hold the pool lock during communication.
+- Slow queries may temporarily delay scheduling.
+- Task state is not persisted across worker restarts.
+- Live testing uses localhost UDP communication.
+
+### Files Created and Updated
+
+- `meshweaver/worker_pool.py`
+- `meshweaver/pool_status_demo.py`
+- `tests/test_pool_status.py`
+- `docs/dec05-progress.md`
+- `README.md`
+
+**Status:** Implementation and testing completed
+
+[View Day 25 Documentation](docs/dec05-progress.md)
+
+</details>
+
 
 
 ---
@@ -2403,6 +2720,10 @@ python -m meshweaver.failure_threshold_demo
 python -m meshweaver.pool_cancellation_demo
 ```
 
+```bash
+python -m meshweaver.pool_status_demo
+```
+
 
 
 ### Scheduling API Usage
@@ -2449,19 +2770,20 @@ Equal workloads are resolved using round-robin rotation.
 | Dec 2 | Exponential Reconnection Backoff | 10 | 120 |
 | Dec 3 | Consecutive Worker Failure Thresholds | 10 | 130 |
 | Dec 4 | Pool-Level Task Cancellation | 10 | 140 |
+| Dec 5 | Pool-Level Task Status Routing | 10 | 150 |
 
 ```mermaid
 xychart-beta
     title "Automated Testing Growth"
-    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2", "Dec 3", "Dec 4"]
-    y-axis "Passed Tests" 0 --> 140
-    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140]
+    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2", "Dec 3", "Dec 4", "Dec 5"]
+    y-axis "Passed Tests" 0 --> 150
+    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150]
 ```
 
 ### Latest Test Execution
 
 ```text
-Ran 140 tests in 22.085s
+Ran 150 tests in 19.270s
 
 OK
 ```
@@ -2485,7 +2807,8 @@ OK
 | Exponential Reconnection Backoff | 10 | Passed |
 | Consecutive Worker Failure Thresholds | 10 | Passed |
 | Pool-Level Task Cancellation | 10 | Passed |
-| **Total** | **140** | **Passed** |
+| Pool-Level Task Status Routing | 10 | Passed |
+| **Total** | **150** | **Passed** |
 
 ---
 
@@ -2566,7 +2889,11 @@ OK
 - [x] Pool-level task cancellation
 - [x] Pool cancellation integration demonstration
 - [x] 140 automated tests milestone
-- [ ] Pool-level task status routing
+- [x] Pool-level task status routing
+- [x] Remote task lifecycle verification
+- [x] Status query parameter validation
+- [x] Pool status integration demonstration
+- [x] 150 automated tests milestone
 - [ ] Bounded task routing history
 - [ ] Extended integration testing
 - [ ] Final project documentation
@@ -2600,7 +2927,9 @@ OK
 - Automatic recovery does not restore previously failed tasks.
 - Automatic cross-worker retry and failover are not implemented.
 - Pool-level cancellation is available for tracked submissions.
-- Pool-level status routing remains planned.
+- Pool-level status routing is available for tracked submissions.
+- Status queries hold the pool lock during remote communication.
+- Remote status history is not persisted across worker restarts.
 - Completed task routes currently remain in memory.
 - Immediate cancellation may encounter UDP delivery races.
 - Pool failure metrics include client-side cancellation and submission errors.
@@ -2627,6 +2956,7 @@ OK
 - [December 2 Progress](docs/dec02-progress.md)
 - [December 3 Progress](docs/dec03-progress.md)
 - [December 4 Progress](docs/dec04-progress.md)
+- [December 5 Progress](docs/dec05-progress.md)
 
 ---
 
@@ -2640,8 +2970,8 @@ OK
 | Project | MeshWeaver |
 | Domain | Distributed Systems & Edge Computing |
 | Development Branch | Ameesha |
-| Latest Development Day | Day 24 |
-| Automated Tests Passed | 140 |
+| Latest Development Day | Day 25 |
+| Automated Tests Passed | 150 |
 
 ### Contributions
 
