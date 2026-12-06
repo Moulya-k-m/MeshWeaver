@@ -10,8 +10,8 @@
 ![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python&logoColor=white)
 ![AsyncIO](https://img.shields.io/badge/AsyncIO-Asynchronous-purple)
 ![Protocol](https://img.shields.io/badge/Protocol-UDP-orange)
-![Tests](https://img.shields.io/badge/Tests-150_Passed-brightgreen)
-![Progress](https://img.shields.io/badge/Development-Day%2025-blue)
+![Tests](https://img.shields.io/badge/Tests-160_Passed-brightgreen)
+![Progress](https://img.shields.io/badge/Development-Day%2026-blue)
 ![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
 
 An asynchronous task execution broker designed to explore
@@ -199,7 +199,8 @@ MeshWeaver/
 │   ├── backoff_demo.py
 │   ├── failure_threshold_demo.py
 │   ├── pool_cancellation_demo.py
-│   └── pool_status_demo.py
+│   ├── pool_status_demo.py
+│   └── pool_reliability_demo.py
 │
 ├── tests/
 │   ├── __init__.py
@@ -220,7 +221,8 @@ MeshWeaver/
 │   ├── test_reconnection_backoff.py
 │   ├── test_failure_threshold.py
 │   ├── test_pool_cancellation.py
-│   └── test_pool_status.py
+│   ├── test_pool_status.py
+│   └── test_pool_reliability.py
 │
 ├── docs/
 │   ├── week1-progress.md
@@ -238,7 +240,8 @@ MeshWeaver/
 │   ├── dec02-progress.md
 │   ├── dec03-progress.md
 │   ├── dec04-progress.md
-│   └── dec05-progress.md
+│   ├── dec05-progress.md
+│   └── dec06-progress.md
 │
 ├── .gitignore
 ├── requirements.txt
@@ -2652,6 +2655,344 @@ The second represents successful tasks.
 
 </details>
 
+<details open>
+<summary><b>Day 26 - Worker Pool Reliability and Integration Testing</b></summary>
+
+### Date: 6 December 2026
+
+### Development Objective
+
+Improve worker pool reliability through bounded
+task history, concurrent control operations
+and safe client connection management.
+
+### Development Activities
+
+- Added configurable task history capacity.
+- Implemented default history capacity of 256.
+- Added history capacity validation.
+- Introduced ordered finished route tracking.
+- Implemented oldest finished route eviction.
+- Protected active routes from eviction.
+- Released finished submission handles.
+- Added task history statistics.
+- Enabled concurrent status queries.
+- Protected in-progress cancellation operations.
+- Added client connection protection during recovery.
+- Added shutdown control-operation protection.
+- Added 10 dedicated reliability tests.
+- Verified all 160 automated tests.
+- Completed live multi-worker integration testing.
+
+### System Architecture
+
+```mermaid
+flowchart TD
+    A[Application] --> B[Worker Pool]
+    B --> C[Task Routing Registry]
+    C --> D[Active Routes]
+    C --> E[Finished Route History]
+    D --> F[Assigned Worker]
+    F --> G[Submission Finalization]
+    G --> E
+    E --> H{Capacity Exceeded?}
+    H -->|Yes| I[Evict Oldest Finished Route]
+    H -->|No| J[Retain Finished Route]
+    B --> K[Control Operations]
+    K --> L[Status Queries]
+    K --> M[Remote Cancellation]
+    K --> N[Client Connection Protection]
+```
+
+### History Configuration
+
+| Parameter | Default |
+|---|---:|
+| History capacity | 256 |
+| Initial reconnection delay | 0.5 seconds |
+| Maximum reconnection delay | 8 seconds |
+| Failure threshold | 1 |
+
+The history capacity applies to finished local
+submission routes. Active routes are protected
+from history eviction.
+
+### Example Configuration
+
+```python
+from meshweaver.worker_pool import WorkerPool
+
+pool = WorkerPool(
+    history_limit=256,
+    failure_threshold=3,
+    backoff_initial=0.5,
+    backoff_max=8.0,
+)
+```
+
+### Task Route Cleanup
+
+```mermaid
+flowchart TD
+    A[Tracked Submission] --> B[Active Route]
+    B --> C[Submission Finishes]
+    C --> D[Release Submission Handle]
+    D --> E[Record Finished Route]
+    E --> F{History Limit Exceeded?}
+    F -->|Yes| G[Evict Oldest Finished Route]
+    F -->|No| H[Retain Finished Route]
+    G --> I[Update Eviction Counter]
+```
+
+### Concurrent Control Operations
+
+```mermaid
+sequenceDiagram
+    participant A as Application
+    participant P as Worker Pool
+    participant C as Original Client
+    participant W as Worker
+
+    A->>P: Query task status
+    P->>P: Validate route and pin connection
+    P->>P: Release pool lock
+    P->>C: Send status query
+    C->>W: UDP status request
+    W-->>C: Status response
+    C-->>P: Remote status
+    P->>P: Release connection protection
+    P-->>A: Return status
+```
+
+Status queries and cancellation requests perform
+remote communication outside the pool lock.
+
+Per-worker control operation counters prevent
+connection replacement while these requests
+are in progress.
+
+### API Reference
+
+| Method | Description |
+|---|---|
+| submit_tracked() | Submit tracked task |
+| get_task_worker() | Retrieve assigned worker |
+| get_active_task_ids() | Retrieve active task IDs |
+| query_task_status() | Retrieve remote status |
+| cancel_task() | Request remote cancellation |
+| get_task_history_stats() | Retrieve history statistics |
+| get_worker_stats() | Retrieve worker statistics |
+| close() | Close idle pool connections |
+
+### History Statistics
+
+| Field | Description |
+|---|---|
+| history_limit | Configured finished route capacity |
+| active_routes | Active tracked routes |
+| finished_routes | Retained finished routes |
+| total_routes | Total retained routes |
+| evicted_routes | Cumulative evictions |
+| control_operations | Pending control requests |
+
+### Connection Protection
+
+| Scenario | Behaviour |
+|---|---|
+| Pending submissions | Prevent client replacement |
+| Pending control operations | Prevent client replacement |
+| Original connection replaced | Reject old route status query |
+| Close with pending control operations | RuntimeError |
+| Close idle pool | Close connections |
+
+### Automated Testing
+
+| Test Scenario | Result |
+|---|---|
+| Default history capacity | Passed |
+| Custom history capacity | Passed |
+| Invalid history capacity | Passed |
+| Completed route cleanup | Passed |
+| Oldest finished route eviction | Passed |
+| Active route protection | Passed |
+| Evicted task handling | Passed |
+| Concurrent status and cancellation | Passed |
+| Connection protection during recovery | Passed |
+| Multi-worker reliability integration | Passed |
+
+### Dedicated Test Results
+
+```text
+Ran 10 tests in 0.290s
+
+OK
+```
+
+### Regression Test Results
+
+```text
+Ran 160 tests in 18.707s
+
+OK
+```
+
+| Metric | Result |
+|---|---:|
+| Previous tests | 150 |
+| New tests | 10 |
+| Total passed | 160 |
+| Failures | 0 |
+| Errors | 0 |
+
+### Live Demonstration
+
+```bash
+python -m meshweaver.pool_reliability_demo
+```
+
+### Actual Demonstration Results
+
+Selected output from the successful demonstration:
+
+```text
+MESHWEAVER - DAY 26
+WORKER POOL RELIABILITY
+
+Registered workers: [63595, 63597]
+Initial health: {63595: True, 63597: True}
+History capacity: 2
+
+Active task state: RUNNING
+
+Completed task: 2 -> 4
+Completed task: 3 -> 9
+Completed task: 4 -> 16
+Completed task: 5 -> 25
+
+History capacity verified.
+Active task preserved: True
+
+Evicted task status: None
+Evicted task cancellation: False
+Evicted task worker: None
+
+Active task status: RUNNING
+Retained task status: COMPLETED
+
+Cancellation accepted: True
+Cancellation response: Task cancelled
+Cancelled task state: CANCELLED
+
+Health after worker shutdown:
+{63595: False, 63597: True}
+
+Healthy worker result: 36
+
+Health after recovery:
+{63595: True, 63597: True}
+
+Expected connection protection:
+Original task connection unavailable
+
+New task results: [49, 64, 81, 100]
+
+Total assigned tasks: 10
+Successful tasks: 9
+Unsuccessful tasks: 1
+Pending tasks: 0
+
+All demonstration assertions passed.
+
+Pool closed: True
+Worker shutdown completed.
+
+DAY 26 DEMONSTRATION COMPLETED
+```
+
+### Bounded History Verification
+
+| Metric | Before Cancellation | Final |
+|---|---:|---:|
+| History capacity | 2 | 2 |
+| Active routes | 1 | 0 |
+| Finished routes | 2 | 2 |
+| Total retained routes | 3 | 2 |
+| Evicted routes | 2 | 3 |
+| Control operations | 0 | 0 |
+
+### Worker Distribution
+
+| Worker | Assigned | Successful | Unsuccessful | Pending |
+|---|---:|---:|---:|---:|
+| 63595 | 5 | 4 | 1 | 0 |
+| 63597 | 5 | 5 | 0 | 0 |
+| Total | 10 | 9 | 1 | 0 |
+
+The unsuccessful submission was an intentional
+remote cancellation.
+
+### Task Execution Outcomes
+
+```mermaid
+pie showData
+    title Task Execution Outcomes
+    "Successful tasks" : 9
+    "Intentional cancellation" : 1
+```
+
+### Worker Task Distribution
+
+```mermaid
+xychart-beta
+    title "Worker Task Distribution"
+    x-axis ["Worker 63595", "Worker 63597"]
+    y-axis "Tasks" 0 --> 5
+    bar [5, 5]
+    bar [4, 5]
+```
+
+The first series represents assigned tasks.
+The second represents successful tasks.
+
+### Technical Learning
+
+- Bounded history management.
+- Ordered task route eviction.
+- Asynchronous synchronization.
+- Connection lifecycle protection.
+- Concurrent control operations.
+- Worker recovery integration.
+- Resource cleanup.
+- Automated regression testing.
+- Live multi-worker integration testing.
+
+### Current Limitations
+
+- Task routing history is stored in memory.
+- Active routes are not bounded by the history limit.
+- Local submission completion may differ from remote completion.
+- Evicted routes cannot be queried through the pool.
+- Retained routes depend on original client availability.
+- Remote task history may expire independently.
+- Worker restarts require external intervention.
+- Health checks still use the pool lock.
+- Automatic cross-worker task replay is not implemented.
+- Live testing uses localhost UDP communication.
+
+### Files Created and Updated
+
+- `meshweaver/worker_pool.py`
+- `meshweaver/pool_reliability_demo.py`
+- `tests/test_pool_reliability.py`
+- `docs/dec06-progress.md`
+- `README.md`
+
+**Status:** Implementation and testing completed
+
+[View Day 26 Documentation](docs/dec06-progress.md)
+
+</details>
+
 
 
 ---
@@ -2724,6 +3065,10 @@ python -m meshweaver.pool_cancellation_demo
 python -m meshweaver.pool_status_demo
 ```
 
+```bash
+python -m meshweaver.pool_reliability_demo
+```
+
 
 
 ### Scheduling API Usage
@@ -2771,19 +3116,20 @@ Equal workloads are resolved using round-robin rotation.
 | Dec 3 | Consecutive Worker Failure Thresholds | 10 | 130 |
 | Dec 4 | Pool-Level Task Cancellation | 10 | 140 |
 | Dec 5 | Pool-Level Task Status Routing | 10 | 150 |
+| Dec 6 | Worker Pool Reliability | 10 | 160 |
 
 ```mermaid
 xychart-beta
     title "Automated Testing Growth"
-    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2", "Dec 3", "Dec 4", "Dec 5"]
-    y-axis "Passed Tests" 0 --> 150
-    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150]
+    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2", "Dec 3", "Dec 4", "Dec 5", "Dec 6"]
+    y-axis "Passed Tests" 0 --> 160
+    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160]
 ```
 
 ### Latest Test Execution
 
 ```text
-Ran 150 tests in 19.270s
+Ran 160 tests in 18.707s
 
 OK
 ```
@@ -2808,7 +3154,8 @@ OK
 | Consecutive Worker Failure Thresholds | 10 | Passed |
 | Pool-Level Task Cancellation | 10 | Passed |
 | Pool-Level Task Status Routing | 10 | Passed |
-| **Total** | **150** | **Passed** |
+| Worker Pool Reliability | 10 | Passed |
+| **Total** | **160** | **Passed** |
 
 ---
 
@@ -2894,8 +3241,15 @@ OK
 - [x] Status query parameter validation
 - [x] Pool status integration demonstration
 - [x] 150 automated tests milestone
-- [ ] Bounded task routing history
-- [ ] Extended integration testing
+- [x] Bounded task routing history
+- [x] Active route eviction protection
+- [x] Finished submission handle cleanup
+- [x] Concurrent status and cancellation operations
+- [x] Client connection protection during recovery
+- [x] Shutdown control-operation protection
+- [x] Worker pool reliability integration demonstration
+- [x] 160 automated tests milestone
+- [x] Extended integration testing
 - [ ] Final project documentation
 
 ---
@@ -2928,9 +3282,12 @@ OK
 - Automatic cross-worker retry and failover are not implemented.
 - Pool-level cancellation is available for tracked submissions.
 - Pool-level status routing is available for tracked submissions.
-- Status queries hold the pool lock during remote communication.
+- Finished task routing history is bounded and stored in memory.
+- Active task routes are protected from history eviction.
+- Evicted routes cannot be queried through the pool.
+- Retained routes depend on original client availability.
+- Health checks still hold the pool lock during communication.
 - Remote status history is not persisted across worker restarts.
-- Completed task routes currently remain in memory.
 - Immediate cancellation may encounter UDP delivery races.
 - Pool failure metrics include client-side cancellation and submission errors.
 - Load-aware scheduling uses local pending-task counts.
@@ -2957,6 +3314,7 @@ OK
 - [December 3 Progress](docs/dec03-progress.md)
 - [December 4 Progress](docs/dec04-progress.md)
 - [December 5 Progress](docs/dec05-progress.md)
+- [December 6 Progress](docs/dec06-progress.md)
 
 ---
 
@@ -2970,8 +3328,8 @@ OK
 | Project | MeshWeaver |
 | Domain | Distributed Systems & Edge Computing |
 | Development Branch | Ameesha |
-| Latest Development Day | Day 25 |
-| Automated Tests Passed | 150 |
+| Latest Development Day | Day 26 |
+| Automated Tests Passed | 160 |
 
 ### Contributions
 

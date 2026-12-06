@@ -4,6 +4,7 @@ import asyncio
 import logging
 import math
 import uuid
+from collections import OrderedDict
 
 from meshweaver.broker import start_client
 
@@ -26,6 +27,7 @@ class WorkerPool:
         backoff_initial=0.5,
         backoff_max=8.0,
         failure_threshold=1,
+        history_limit=256,
     ):
         if (
             isinstance(failure_threshold, bool)
@@ -59,7 +61,19 @@ class WorkerPool:
         self.closed = False
         self.lock = asyncio.Lock()
 
+        if (
+            isinstance(history_limit, bool)
+            or not isinstance(history_limit, int)
+            or history_limit < 1
+        ):
+            raise ValueError(
+                "History limit must be a positive integer"
+            )
+
+        self.history_limit = history_limit
         self.task_routes = {}
+        self.finished_routes = OrderedDict()
+        self.evicted_routes = 0
 
         self.monitor_task = None
         self.monitor_interval = None
@@ -150,7 +164,11 @@ class WorkerPool:
 
         pending = self._pending_tasks(entry)
 
-        if entry["healthy"] is False and pending == 0:
+        if (
+            entry["healthy"] is False
+            and pending == 0
+            and entry.get("control_operations", 0) == 0
+        ):
 
             if self._now() < entry["next_reconnect_at"]:
                 entry["reconnect_skipped"] += 1
@@ -676,6 +694,46 @@ class WorkerPool:
 
         return route["port"]
 
+
+    def _prune_task_history(self):
+        """Evict oldest finished routes beyond capacity."""
+
+        while len(self.finished_routes) > self.history_limit:
+
+            task_id, _ = self.finished_routes.popitem(
+                last=False
+            )
+
+            self.task_routes.pop(task_id, None)
+
+            self.evicted_routes += 1
+
+            logger.info(
+                "Finished task route evicted | task_id=%s",
+                task_id,
+            )
+
+    def get_task_history_stats(self):
+        """Return local task routing history statistics."""
+
+        active = sum(
+            1
+            for route in self.task_routes.values()
+            if route["active"]
+        )
+
+        return {
+            "history_limit": self.history_limit,
+            "active_routes": active,
+            "finished_routes": len(self.finished_routes),
+            "total_routes": len(self.task_routes),
+            "evicted_routes": self.evicted_routes,
+            "control_operations": sum(
+                entry.get("control_operations", 0)
+                for entry in self.workers.values()
+            ),
+        }
+
     async def submit_tracked(
         self,
         function,
@@ -736,6 +794,12 @@ class WorkerPool:
                 else:
                     entry["successful"] += 1
 
+                route.pop("submission", None)
+
+                self.finished_routes[task_id] = None
+
+                self._prune_task_history()
+
             submission.add_done_callback(finalize)
 
             logger.info(
@@ -788,18 +852,29 @@ class WorkerPool:
                 )
 
             client = route["client"]
+            submission = route["submission"]
 
-        # Allow a newly scheduled submission to send its packet.
-        await asyncio.sleep(0)
+            entry["control_operations"] = (
+                entry.get("control_operations", 0) + 1
+            )
 
-        if route["submission"].done():
-            return False
+        try:
 
-        return await client.cancel_task(
-            task_id,
-            timeout=timeout,
-            retries=retries,
-        )
+            # Give a newly scheduled submission a send opportunity.
+            await asyncio.sleep(0)
+
+            if submission.done():
+                return False
+
+            return await client.cancel_task(
+                task_id,
+                timeout=timeout,
+                retries=retries,
+            )
+
+        finally:
+
+            entry["control_operations"] -= 1
 
 
     async def query_task_status(
@@ -842,13 +917,21 @@ class WorkerPool:
 
             client = route["client"]
 
-            status = await client.query_task_status(
+            entry["control_operations"] = (
+                entry.get("control_operations", 0) + 1
+            )
+
+        try:
+
+            return await client.query_task_status(
                 task_id,
                 timeout=timeout,
                 retries=retries,
             )
 
-            return status
+        finally:
+
+            entry["control_operations"] -= 1
 
     def get_worker_stats(self):
         """Return worker health and distribution metrics."""
@@ -882,6 +965,14 @@ class WorkerPool:
             ):
                 raise RuntimeError(
                     "Cannot close pool with pending tasks"
+                )
+
+            if any(
+                entry.get("control_operations", 0) > 0
+                for entry in self.workers.values()
+            ):
+                raise RuntimeError(
+                    "Cannot close pool with pending control operations"
                 )
 
             self.closed = True
