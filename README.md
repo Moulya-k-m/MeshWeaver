@@ -25,6 +25,7 @@ By considering node reliability, available resources, execution performance, and
 - Maintain persistent execution history and task analytics.
 - Detect node failures and recover unfinished tasks.
 - Implement timeout detection and bounded retry management.
+- Improve task claim identification and safety.
 - Validate task processing through automated and network stress tests.
 
 ## 🏗️ System Architecture
@@ -55,7 +56,8 @@ flowchart TD
     R --> S[Retry Management]
     S --> T[Task Requeueing]
     T --> G
-    U[Network Stress Testing] --> V[Performance Metrics]
+    G --> U[Task Claim Identification]
+    U --> V[Claim Safety]
 ```
 
 ### How It Works
@@ -70,7 +72,8 @@ flowchart TD
 8. **Reliability Analysis:** Historical execution data helps evaluate node reliability.
 9. **Failure Recovery:** Unfinished tasks from failed nodes can be requeued and reassigned within configured retry limits.
 10. **Timeout Management:** Tasks exceeding their execution timeout can be requeued when retry limits permit.
-11. **Stress Testing:** Concurrent workers and real TCP connections validate task processing and network communication.
+11. **Claim Safety:** Unique claim identifiers are introduced to distinguish individual task claims.
+12. **Stress Testing:** Concurrent workers and real TCP connections validate task processing and network communication.
 
 ## ✨ Key Features
 
@@ -96,6 +99,7 @@ flowchart TD
 | Automatic Task Requeueing | Requeueing eligible timed-out tasks |
 | Retry Management | Enforcement of maximum retry limits |
 | Network Stress Testing | Authenticated TCP request/response testing across multiple node processes |
+| Task Claim Identification | Unique UUID-based identifiers for task claims |
 
 ## 🧠 Intelligent Scheduling
 
@@ -144,7 +148,8 @@ The system includes mechanisms to handle node failures and reduce the impact of 
 - Supports reassignment of recovered tasks to another worker.
 - Detects tasks that exceed their configured execution timeout.
 - Requeues eligible timed-out tasks for another execution attempt.
-- Prevents infinite retries through maximum retry enforcement.
+- Introduces unique identifiers for task claims.
+- Supports claim-related safety checks.
 
 These mechanisms help improve task continuity in a distributed environment.
 
@@ -284,8 +289,57 @@ The `NetworkStressTest` module:
 Start ten MeshWeaver node processes on ports 8001–8010, then execute:
 
 ```powershell
-python day26_wk5\run_network_stress.py
+python day26_wk5/run_network_stress.py
 ```
+
+## 🔐 Day 27 – Task Claim Safety
+
+Day 27 introduces task claim identification and claim-related safety improvements to the asynchronous task-processing system.
+
+In a distributed task broker, workers claim pending tasks before executing them. Tracking individual claims provides a way to distinguish separate claim attempts and improves task ownership management.
+
+### Key Implementations
+
+- **Unique Claim Identification:** Introduces a `claim_id` field in the Task model.
+- **UUID Generation:** Generates a unique identifier when a worker claims a task.
+- **TaskStore Integration:** Integrates claim identification into the existing asynchronous task-claiming workflow.
+- **Task Lifecycle Support:** Extends the existing task model with claim-related information.
+- **Automated Validation:** Includes dedicated tests for claim safety.
+
+### Claim Identification
+
+Each task contains a claim identifier.
+
+When a worker claims a pending task, a UUID is generated:
+
+```python
+task.claim_id = str(uuid.uuid4())
+```
+
+This provides a unique identity for the generated claim.
+
+### Day 27 Implementation Files
+
+```text
+day27_wk5/
+│
+├── __init__.py
+├── claim_safety.py
+├── test_claim_safety.py
+└── README.md
+```
+
+### Testing
+
+Run the Day 27 test suite:
+
+```bash
+python -m pytest day27_wk5 -v
+```
+
+The combined Day 5 and Day 27 regression verification completed successfully:
+
+**13 tests passed.**
 
 ## 🛠️ Technology Stack
 
@@ -298,6 +352,7 @@ python day26_wk5\run_network_stress.py
 | cloudpickle | Function serialization |
 | HMAC-SHA256 | Message authentication |
 | SHA-1 | Node identifiers |
+| UUID | Unique task claim identifiers |
 | JSONL | Persistent logs and execution history |
 | pytest | Testing and validation |
 | Git & GitHub | Version control |
@@ -312,20 +367,19 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 | Week 2 | Peer discovery, routing, and resource coordination | Completed |
 | Week 3 | Routing reliability, analytics, and adaptive scheduling | Completed |
 | Week 4 | Scheduler integration, distributed execution, recovery, and timeout management | Completed through Day 25 |
-| Week 5 | Multi-process network stress testing | Day 26 completed |
+| Week 5 | Network stress testing and task claim safety | Day 27 reached |
 
-### Development Milestones
+### Week 1 – Core Communication and Node Foundations
 
-**Week 1 – Core Communication and Node Foundations**
+- **Day 1:** Implemented UDP PING/PONG communication and RTT measurement.
+- **Day 2:** Added TCP message framing and large-message handling.
+- **Day 3:** Implemented peer liveness monitoring with ALIVE, SUSPECT, and DEAD states.
+- **Day 4:** Developed gossip, monitoring, scheduler, and task-store foundations.
+- **Day 5:** Added persistent JSONL journaling, HMAC authentication, recovery auditing, and dashboards.
+- **Day 6:** Implemented and tested task recovery.
+- **Day 7:** Added remote function execution using cloudpickle.
 
-- Implemented UDP PING/PONG communication and RTT measurement.
-- Added TCP message framing and large-message handling.
-- Implemented peer liveness monitoring.
-- Developed gossip, monitoring, scheduler, and task-store foundations.
-- Added persistent JSONL journaling and HMAC authentication.
-- Implemented recovery auditing and remote function execution.
-
-**Week 2 – Peer Discovery and Distributed Routing**
+### Week 2 – Peer Discovery and Distributed Routing
 
 - Introduced 160-bit Kademlia node identifiers.
 - Implemented XOR distance and K-bucket routing tables.
@@ -334,20 +388,15 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 - Added resource monitoring and asynchronous resource gossip.
 - Validated discovery and failure cleanup through a three-node cluster.
 
-**Week 3 – Reliability and Intelligent Scheduling**
+### Week 3 – Reliability and Intelligent Scheduling
 
-- Added routing reliability logging and local fallback.
-- Implemented execution tracking and persistent execution history.
-- Developed task analytics.
-- Introduced node reliability scoring and health classification.
-- Implemented reliability-aware scheduling using node resource and performance information.
+- **Day 15:** Added routing reliability logging and local fallback.
+- **Day 16:** Implemented execution tracking and persistent execution history.
+- **Day 17:** Developed task analytics.
+- **Day 18:** Introduced node reliability scoring and health classification.
+- **Day 19:** Implemented reliability-aware scheduling using node resource and performance information.
 
-**Week 4 – Task Coordination, Recovery, and Stress Testing**
-
-**Day 19 – Reliability-Aware Scheduling**
-
-- Introduced weighted node selection based on reliability, CPU, RAM, and execution performance.
-- Added dead-node and stale-report filtering.
+### Week 4 – Task Coordination, Recovery, and Stress Testing
 
 **Day 20 – Scheduler Integration and Remote Dispatch**
 
@@ -388,7 +437,7 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 - Ensured completed tasks are not requeued.
 - Added validation for invalid timeout configurations.
 
-**Week 5 – Network Stress Testing**
+### Week 5 – Network Testing and Task Claim Safety
 
 **Day 26 – Multi-Process Network Stress Testing**
 
@@ -398,6 +447,14 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 - Added concurrency limits and timeout handling.
 - Measured response time, success rate, and request throughput.
 - Achieved 1,000 successful requests with zero failures in the recorded run.
+
+**Day 27 – Task Claim Safety**
+
+- Introduced a unique `claim_id` field in the Task model.
+- Added UUID-based claim identification.
+- Integrated claim identification into the task-claiming workflow.
+- Added dedicated claim safety implementation and tests.
+- Verified Day 5 and Day 27 changes through combined regression testing.
 
 ## 🧪 Testing and Validation
 
@@ -420,20 +477,7 @@ python -m pytest day23_wk4 -v
 python -m pytest day24_wk4 -v
 python -m pytest day25_wk4 -v
 python -m pytest day26_wk5 -v
-```
-
-### Run the Day 24 Stress Test
-
-```bash
-python -m day24_wk4.stress_test
-```
-
-### Run the Day 26 Network Stress Test
-
-Start the ten node processes first, then run:
-
-```powershell
-python day26_wk5\run_network_stress.py
+python -m pytest day27_wk5 -v
 ```
 
 ### Verified Milestone Results
@@ -448,8 +492,9 @@ python day26_wk5\run_network_stress.py
 | Day 25 Timeout Management | 6 tests passed |
 | Day 26 Network Stress Testing | 9 tests passed |
 | Day 26 Network Requests | 1,000/1,000 successful |
+| Day 5 + Day 27 Regression | 13 tests passed |
 
-**Full regression status:** 128 tests collected. The last full-suite run reported 127 passed and one Day 14 integration failure caused by leftover node processes occupying UDP discovery ports. The isolated Day 14 integration test passed after those processes were stopped. A fresh full-suite run is pending.
+*The 13-test result is for the combined Day 5 and Day 27 test run, not a standalone Day 27 test count.*
 
 ## 🚀 Installation and Setup
 
@@ -526,6 +571,8 @@ python -m pytest -v
 - [x] Timeout retry-limit enforcement
 - [x] Authenticated TCP network stress testing
 - [x] Ten-process local network test
+- [x] Unique task claim identification
+- [x] Day 27 claim safety implementation and tests
 - [ ] Real multi-machine network stress testing
 - [ ] Larger-scale cluster benchmarking
 - [ ] Expanded end-to-end network failure testing
@@ -540,8 +587,8 @@ python -m pytest -v
 | Language | Python |
 | Architecture | Decentralized Peer-to-Peer |
 | Development Branch | Navya |
-| Latest Milestone | Day 26 |
-| Day 26 Network Result | 1,000 successful requests |
+| Latest Milestone | Day 27 |
+| Latest Combined Verification | 13 tests passed |
 | Repository | [Moulya-k-m/MeshWeaver](https://github.com/Moulya-k-m/MeshWeaver) |
 
 ---
@@ -556,6 +603,6 @@ python -m pytest -v
 
 Developed as part of the Infotact Solutions internship project.
 
-**Week 5 · Day 26 Completed**
+**Week 5 · Day 27 Reached**
 
 </div>
