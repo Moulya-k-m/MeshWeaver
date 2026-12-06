@@ -952,13 +952,36 @@ class Client(asyncio.DatagramProtocol):
         retries=2,
         **kwargs,
     ):
+        return await self._submit_with_id(
+            uuid.uuid4().hex,
+            function,
+            args,
+            kwargs,
+            timeout,
+            retries,
+        )
+
+    async def _submit_with_id(
+        self,
+        task_id,
+        function,
+        args,
+        kwargs,
+        timeout,
+        retries,
+    ):
+        if not isinstance(task_id, str) or not 0 < len(task_id) <= 64:
+            raise ValueError("Invalid task id")
+
+        if task_id in self.pending:
+            raise ValueError("Task id already pending")
+
         if timeout <= 0:
             raise ValueError("timeout must be positive")
 
         if not isinstance(retries, int) or retries < 0:
             raise ValueError("retries must be a non-negative integer")
 
-        task_id = uuid.uuid4().hex
         start_time = time.perf_counter()
 
         self.metrics.record_submission()

@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import math
+import uuid
 
 from meshweaver.broker import start_client
 
@@ -57,6 +58,8 @@ class WorkerPool:
         self.cursor = 0
         self.closed = False
         self.lock = asyncio.Lock()
+
+        self.task_routes = {}
 
         self.monitor_task = None
         self.monitor_interval = None
@@ -646,6 +649,157 @@ class WorkerPool:
         except (Exception, asyncio.CancelledError):
             entry["failed"] += 1
             raise
+
+
+    @staticmethod
+    def _validate_task_id(task_id):
+        if (
+            not isinstance(task_id, str)
+            or not 0 < len(task_id) <= 64
+        ):
+            raise ValueError("Invalid task id")
+
+    def get_active_task_ids(self):
+        return [
+            task_id
+            for task_id, route in self.task_routes.items()
+            if route["active"]
+        ]
+
+    def get_task_worker(self, task_id):
+        self._validate_task_id(task_id)
+
+        route = self.task_routes.get(task_id)
+
+        if route is None:
+            return None
+
+        return route["port"]
+
+    async def submit_tracked(
+        self,
+        function,
+        *args,
+        timeout=2.0,
+        retries=2,
+        **kwargs,
+    ):
+        self._validate_monitor_value(
+            timeout, "Task timeout"
+        )
+
+        if (
+            isinstance(retries, bool)
+            or not isinstance(retries, int)
+            or retries < 0
+        ):
+            raise ValueError("Invalid retry count")
+
+        async with self.lock:
+            if self.closed:
+                raise RuntimeError("Worker pool is closed")
+
+            port, entry = self._select_worker()
+            client = entry["client"]
+            task_id = uuid.uuid4().hex
+
+            entry["assigned"] += 1
+
+            route = {
+                "port": port,
+                "client": client,
+                "active": True,
+            }
+
+            self.task_routes[task_id] = route
+
+            submission = asyncio.create_task(
+                client._submit_with_id(
+                    task_id,
+                    function,
+                    args,
+                    kwargs,
+                    timeout,
+                    retries,
+                )
+            )
+
+            route["submission"] = submission
+
+            def finalize(task):
+                route["active"] = False
+
+                if task.cancelled():
+                    entry["failed"] += 1
+                elif task.exception() is not None:
+                    entry["failed"] += 1
+                else:
+                    entry["successful"] += 1
+
+            submission.add_done_callback(finalize)
+
+            logger.info(
+                "Tracked task assigned | task_id=%s | port=%s",
+                task_id,
+                port,
+            )
+
+        return task_id, submission
+
+    async def cancel_task(
+        self, task_id, timeout=1.0, retries=2
+    ):
+        self._validate_task_id(task_id)
+
+        self._validate_monitor_value(
+            timeout, "Cancellation timeout"
+        )
+
+        if (
+            isinstance(retries, bool)
+            or not isinstance(retries, int)
+            or retries < 0
+        ):
+            raise ValueError("Invalid retry count")
+
+        async with self.lock:
+            if self.closed:
+                raise RuntimeError("Worker pool is closed")
+
+            route = self.task_routes.get(task_id)
+
+            if route is None:
+                return False
+
+            if not route["active"]:
+                return False
+
+            if route["submission"].done():
+                return False
+
+            entry = self.workers.get(route["port"])
+
+            if (
+                entry is None
+                or entry["client"] is not route["client"]
+            ):
+                raise RuntimeError(
+                    "Original task connection unavailable"
+                )
+
+            client = route["client"]
+
+        # Allow a newly scheduled submission to send its packet.
+        await asyncio.sleep(0)
+
+        if route["submission"].done():
+            return False
+
+        return await client.cancel_task(
+            task_id,
+            timeout=timeout,
+            retries=retries,
+        )
 
     def get_worker_stats(self):
         """Return worker health and distribution metrics."""

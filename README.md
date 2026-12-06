@@ -10,8 +10,8 @@
 ![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python&logoColor=white)
 ![AsyncIO](https://img.shields.io/badge/AsyncIO-Asynchronous-purple)
 ![Protocol](https://img.shields.io/badge/Protocol-UDP-orange)
-![Tests](https://img.shields.io/badge/Tests-130_Passed-brightgreen)
-![Progress](https://img.shields.io/badge/Development-Day%2023-blue)
+![Tests](https://img.shields.io/badge/Tests-140_Passed-brightgreen)
+![Progress](https://img.shields.io/badge/Development-Day%2024-blue)
 ![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
 
 An asynchronous task execution broker designed to explore
@@ -197,7 +197,8 @@ MeshWeaver/
 │   ├── monitoring_demo.py
 │   ├── scheduling_demo.py
 │   ├── backoff_demo.py
-│   └── failure_threshold_demo.py
+│   ├── failure_threshold_demo.py
+│   └── pool_cancellation_demo.py
 │
 ├── tests/
 │   ├── __init__.py
@@ -216,7 +217,8 @@ MeshWeaver/
 │   ├── test_worker_monitoring.py
 │   ├── test_scheduling.py
 │   ├── test_reconnection_backoff.py
-│   └── test_failure_threshold.py
+│   ├── test_failure_threshold.py
+│   └── test_pool_cancellation.py
 │
 ├── docs/
 │   ├── week1-progress.md
@@ -232,7 +234,8 @@ MeshWeaver/
 │   ├── nov30-progress.md
 │   ├── dec01-progress.md
 │   ├── dec02-progress.md
-│   └── dec03-progress.md
+│   ├── dec03-progress.md
+│   └── dec04-progress.md
 │
 ├── .gitignore
 ├── requirements.txt
@@ -2069,6 +2072,269 @@ The background monitoring loop was not started.
 
 </details>
 
+<details open>
+<summary><b>Day 24 - Pool-Level Task Cancellation</b></summary>
+
+### Planned Date: 4 December 2026
+
+### Implementation Date: 6 December 2026
+
+### Development Objective
+
+Extend the worker pool with tracked task submission,
+unique task identifiers and remote cancellation routing.
+
+The application can now cancel tracked distributed tasks
+without manually selecting the assigned worker.
+
+### Development Activities
+
+- Extended the broker with explicit task ID submission.
+- Preserved the existing submission API.
+- Implemented UUID-based task identifiers.
+- Introduced tracked asynchronous submissions.
+- Created a task routing registry.
+- Added task-to-worker mapping.
+- Preserved original client connection identity.
+- Implemented active task tracking.
+- Added pool-level cancellation.
+- Added invalid task ID validation.
+- Added unknown task handling.
+- Added completed task cancellation protection.
+- Preserved cancellation timeout propagation.
+- Integrated tracked submissions with worker statistics.
+- Added 10 dedicated automated tests.
+- Verified all 140 automated tests.
+- Completed live multi-worker UDP integration testing.
+
+### System Architecture
+
+```mermaid
+flowchart TD
+    A[Application] --> B[Worker Pool]
+    B --> C[Tracked Submission]
+    C --> D[Generate Task ID]
+    D --> E[Select Healthy Worker]
+    E --> F[Task Routing Registry]
+    F --> G[Original Client]
+    G --> H[UDP Worker]
+    H --> I[Task Execution]
+    A --> J[Cancel Task]
+    J --> B
+    B --> K[Lookup Task Route]
+    K --> G
+```
+
+### Task Routing Registry
+
+| Field | Description |
+|---|---|
+| Task ID | Unique UUID-based identifier |
+| Port | Assigned worker port |
+| Client | Original client connection |
+| Active | Local submission activity |
+| Submission | Asyncio task handle |
+
+### API Reference
+
+| Method | Description |
+|---|---|
+| submit_tracked() | Return task ID and asynchronous submission |
+| get_active_task_ids() | Retrieve active tracked tasks |
+| get_task_worker() | Retrieve assigned worker port |
+| cancel_task() | Route cancellation to the original client |
+
+The existing submit() method remains available.
+
+### Cancellation Workflow
+
+```mermaid
+flowchart TD
+    A[Cancellation Request] --> B{Valid Task ID?}
+    B -->|No| C[Raise ValueError]
+    B -->|Yes| D{Known Task?}
+    D -->|No| E[Return False]
+    D -->|Yes| F{Submission Active?}
+    F -->|No| E
+    F -->|Yes| G{Original Client Available?}
+    G -->|No| H[Raise RuntimeError]
+    G -->|Yes| I[Send UDP Cancellation]
+    I --> J[Assigned Worker]
+    J --> K[Cancellation Response]
+    K --> L[Return Result]
+```
+
+### Cancellation Behaviour
+
+| Scenario | Behaviour |
+|---|---|
+| Invalid task ID | ValueError |
+| Unknown task ID | False |
+| Finished submission | False |
+| Original client replaced | RuntimeError |
+| Cancellation response timeout | TimeoutError |
+| Accepted remote cancellation | True |
+
+### Automated Testing
+
+| Test Scenario | Result |
+|---|---|
+| Tracked submission | Passed |
+| Unique task IDs | Passed |
+| Task-to-worker mapping | Passed |
+| Active task tracking | Passed |
+| Correct cancellation routing | Passed |
+| Unknown task cancellation | Passed |
+| Invalid task ID | Passed |
+| Completed task cancellation | Passed |
+| Original client protection | Passed |
+| Cancellation timeout propagation | Passed |
+
+### Dedicated Test Results
+
+```text
+Ran 10 tests in 0.166s
+
+OK
+```
+
+### Regression Test Results
+
+```text
+Ran 140 tests in 22.085s
+
+OK
+```
+
+| Metric | Result |
+|---|---:|
+| Previous tests | 130 |
+| New tests | 10 |
+| Total passed | 140 |
+| Failures | 0 |
+| Errors | 0 |
+
+### Live Demonstration
+
+```bash
+python -m meshweaver.pool_cancellation_demo
+```
+
+### Actual Demonstration Results
+
+Selected output from the successful live demonstration:
+
+```text
+MESHWEAVER - DAY 24
+POOL-LEVEL TASK CANCELLATION
+
+Registered workers: [51068, 51070]
+Initial health: {51068: True, 51070: True}
+
+Both tasks are running.
+
+Cancellation accepted: True
+Cancelled task response: Task cancelled
+Cancelled task state: CANCELLED
+
+Unaffected task result: 25
+Unaffected task state: COMPLETED
+
+Unknown task cancellation: False
+Completed task cancellation: False
+Invalid task ID rejected: Invalid task id
+
+New task results: [49, 64, 81, 100]
+
+Total assigned tasks: 6
+Successful tasks: 5
+Unsuccessful tasks: 1
+Intentional cancellations: 1
+Remaining active tracked tasks: []
+
+All demonstration assertions passed.
+
+Pool closed: True
+Worker shutdown completed.
+
+DAY 24 DEMONSTRATION COMPLETED
+```
+
+### Worker Distribution
+
+| Worker | Assigned | Successful | Unsuccessful | Pending |
+|---|---:|---:|---:|---:|
+| 51068 | 3 | 3 | 0 | 0 |
+| 51070 | 3 | 2 | 1 | 0 |
+| Total | 6 | 5 | 1 | 0 |
+
+The unsuccessful task was intentionally cancelled.
+
+Both workers remained healthy and continued
+accepting new tasks.
+
+### Task Execution Outcomes
+
+```mermaid
+pie showData
+    title Task Execution Outcomes
+    "Successful tasks" : 5
+    "Intentional cancellation" : 1
+```
+
+### Worker Task Distribution
+
+```mermaid
+xychart-beta
+    title "Worker Task Distribution"
+    x-axis ["Worker 51068", "Worker 51070"]
+    y-axis "Tasks" 0 --> 4
+    bar [3, 3]
+    bar [3, 2]
+```
+
+The first series represents assigned tasks.
+The second series represents successful tasks.
+
+### Technical Learning
+
+- Asyncio task handles.
+- Distributed task identification.
+- Task-to-worker routing.
+- Client connection ownership.
+- Remote cancellation.
+- Completion callbacks.
+- Worker task accounting.
+- Multi-worker integration testing.
+
+### Current Limitations
+
+- Only tracked submissions expose pool-level task IDs.
+- Immediate cancellation may encounter UDP delivery races.
+- The demo confirms RUNNING state before cancellation.
+- Completed task routes remain in memory.
+- Bounded route history remains planned.
+- Replaced connections cannot preserve original task ownership.
+- Cancellation is counted as an unsuccessful submission.
+- Synchronous running threads cannot be forcibly interrupted.
+- Live testing uses localhost UDP communication.
+- Pool-level status routing remains planned.
+
+### Files Created and Updated
+
+- `meshweaver/broker.py`
+- `meshweaver/worker_pool.py`
+- `meshweaver/pool_cancellation_demo.py`
+- `tests/test_pool_cancellation.py`
+- `docs/dec04-progress.md`
+- `README.md`
+
+**Status:** Implementation and testing completed
+
+[View Day 24 Documentation](docs/dec04-progress.md)
+
+</details>
+
 
 
 ---
@@ -2133,6 +2399,10 @@ python -m meshweaver.backoff_demo
 python -m meshweaver.failure_threshold_demo
 ```
 
+```bash
+python -m meshweaver.pool_cancellation_demo
+```
+
 
 
 ### Scheduling API Usage
@@ -2178,19 +2448,20 @@ Equal workloads are resolved using round-robin rotation.
 | Dec 1 | Load-Aware Scheduling | 10 | 110 |
 | Dec 2 | Exponential Reconnection Backoff | 10 | 120 |
 | Dec 3 | Consecutive Worker Failure Thresholds | 10 | 130 |
+| Dec 4 | Pool-Level Task Cancellation | 10 | 140 |
 
 ```mermaid
 xychart-beta
     title "Automated Testing Growth"
-    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2", "Dec 3"]
-    y-axis "Passed Tests" 0 --> 130
-    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130]
+    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2", "Dec 3", "Dec 4"]
+    y-axis "Passed Tests" 0 --> 140
+    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140]
 ```
 
 ### Latest Test Execution
 
 ```text
-Ran 130 tests in 18.948s
+Ran 140 tests in 22.085s
 
 OK
 ```
@@ -2213,7 +2484,8 @@ OK
 | Load-Aware Scheduling | 10 | Passed |
 | Exponential Reconnection Backoff | 10 | Passed |
 | Consecutive Worker Failure Thresholds | 10 | Passed |
-| **Total** | **130** | **Passed** |
+| Pool-Level Task Cancellation | 10 | Passed |
+| **Total** | **140** | **Passed** |
 
 ---
 
@@ -2288,7 +2560,14 @@ OK
 - [x] Extended failure monitoring statistics
 - [x] Failure threshold integration demonstration
 - [x] 130 automated tests milestone
-- [ ] Pool-level cancellation and status routing
+- [x] Pool-level tracked task submission
+- [x] Task-to-worker routing registry
+- [x] Original client identity protection
+- [x] Pool-level task cancellation
+- [x] Pool cancellation integration demonstration
+- [x] 140 automated tests milestone
+- [ ] Pool-level task status routing
+- [ ] Bounded task routing history
 - [ ] Extended integration testing
 - [ ] Final project documentation
 
@@ -2320,7 +2599,10 @@ OK
 - Health checks may temporarily delay task scheduling.
 - Automatic recovery does not restore previously failed tasks.
 - Automatic cross-worker retry and failover are not implemented.
-- Pool-level cancellation and status routing are not implemented.
+- Pool-level cancellation is available for tracked submissions.
+- Pool-level status routing remains planned.
+- Completed task routes currently remain in memory.
+- Immediate cancellation may encounter UDP delivery races.
 - Pool failure metrics include client-side cancellation and submission errors.
 - Load-aware scheduling uses local pending-task counts.
 - CPU and memory utilization are not measured.
@@ -2344,6 +2626,7 @@ OK
 - [December 1 Progress](docs/dec01-progress.md)
 - [December 2 Progress](docs/dec02-progress.md)
 - [December 3 Progress](docs/dec03-progress.md)
+- [December 4 Progress](docs/dec04-progress.md)
 
 ---
 
@@ -2357,8 +2640,8 @@ OK
 | Project | MeshWeaver |
 | Domain | Distributed Systems & Edge Computing |
 | Development Branch | Ameesha |
-| Latest Development Day | Day 23 |
-| Automated Tests Passed | 130 |
+| Latest Development Day | Day 24 |
+| Automated Tests Passed | 140 |
 
 ### Contributions
 
@@ -2385,6 +2668,6 @@ Python Development Internship.
 
 **Project Status: Active Development**
 
-**Last Updated: 3 December 2026**
+**Last Updated: 6 December 2026**
 
 </div>
