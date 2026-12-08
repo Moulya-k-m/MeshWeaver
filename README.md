@@ -26,6 +26,7 @@ By considering node reliability, available resources, execution performance, and
 - Detect node failures and recover unfinished tasks.
 - Implement timeout detection and bounded retry management.
 - Improve task claim identification and safety.
+- Prevent duplicate task submissions using idempotency keys.
 - Validate task processing through automated and network stress tests.
 
 ## 🏗️ System Architecture
@@ -58,6 +59,8 @@ flowchart TD
     T --> G
     G --> U[Task Claim Identification]
     U --> V[Claim Safety]
+    W[Task Submission] --> X[Duplicate Execution Guard]
+    X --> G
 ```
 
 ### How It Works
@@ -72,8 +75,9 @@ flowchart TD
 8. **Reliability Analysis:** Historical execution data helps evaluate node reliability.
 9. **Failure Recovery:** Unfinished tasks from failed nodes can be requeued and reassigned within configured retry limits.
 10. **Timeout Management:** Tasks exceeding their execution timeout can be requeued when retry limits permit.
-11. **Claim Safety:** Unique claim identifiers are introduced to distinguish individual task claims.
-12. **Stress Testing:** Concurrent workers and real TCP connections validate task processing and network communication.
+11. **Claim Safety:** Unique claim identifiers distinguish individual task claims.
+12. **Duplicate Submission Protection:** Repeated requests carrying the same idempotency key reuse the cached acceptance response.
+13. **Stress Testing:** Concurrent workers and real TCP connections validate task processing and network communication.
 
 ## ✨ Key Features
 
@@ -94,12 +98,12 @@ flowchart TD
 | Task Analytics | Analysis of execution history and performance |
 | Node Reliability | Classification of nodes based on historical success rates |
 | Bounded Task Recovery | Requeueing unfinished tasks with retry limit enforcement |
-| Multi-Worker Stress Testing | Concurrent task processing and worker distribution validation |
 | Task Timeout Detection | Identification of tasks exceeding configured execution time |
 | Automatic Task Requeueing | Requeueing eligible timed-out tasks |
-| Retry Management | Enforcement of maximum retry limits |
-| Network Stress Testing | Authenticated TCP request/response testing across multiple node processes |
-| Task Claim Identification | Unique UUID-based identifiers for task claims |
+| Task Claim Identification | UUID-based identifiers for individual task claims |
+| Claim Safety | Validation of task ownership and claim identity |
+| Duplicate Submission Protection | Idempotency-based caching of successful task acceptance responses |
+| Concurrent Duplicate Handling | Asynchronous locking to prevent repeated submissions with the same key |
 
 ## 🧠 Intelligent Scheduling
 
@@ -199,7 +203,7 @@ Day 25 introduces timeout handling for distributed task execution, preventing ta
 
 - **Timeout Detection:** Identifies tasks that exceed their allowed execution time.
 - **Automatic Requeueing:** Moves eligible timed-out tasks back to the pending queue.
-- **Worker Reassignment:** Allows another available worker to claim a requeued task.
+- **Worker Reassignment:** Allows another available worker to claim the requeued task.
 - **Retry Management:** Enforces maximum retry limits to prevent infinite execution attempts.
 - **Completion Protection:** Ensures completed tasks are not unnecessarily requeued.
 - **Timeout Validation:** Rejects invalid timeout configurations.
@@ -269,8 +273,7 @@ The `NetworkStressTest` module:
 | Total duration | 0.633 seconds |
 | Throughput | 1,580.67 requests/second |
 
-<details>
-<summary>Day 26 test coverage</summary>
+### Day 26 Test Coverage
 
 - Successful authenticated network connections.
 - Multiple request volumes.
@@ -279,8 +282,6 @@ The `NetworkStressTest` module:
 - Repeated-run metric reset.
 
 **Day 26 test result: 9/9 tests passed.**
-
-</details>
 
 *Note: These results represent authenticated TCP HELLO/HELLO_ACK request-response throughput across ten local node processes. They do not represent remote multi-machine task-execution throughput or a cross-network benchmark.*
 
@@ -303,12 +304,11 @@ In a distributed task broker, workers claim pending tasks before executing them.
 - **Unique Claim Identification:** Introduces a `claim_id` field in the Task model.
 - **UUID Generation:** Generates a unique identifier when a worker claims a task.
 - **TaskStore Integration:** Integrates claim identification into the existing asynchronous task-claiming workflow.
-- **Task Lifecycle Support:** Extends the existing task model with claim-related information.
+- **Claim Validation:** Validates task ownership and claim identity during completion and failure operations.
+- **Lifecycle Management:** Clears claim information when a task reaches a terminal state.
 - **Automated Validation:** Includes dedicated tests for claim safety.
 
 ### Claim Identification
-
-Each task contains a claim identifier.
 
 When a worker claims a pending task, a UUID is generated:
 
@@ -316,7 +316,14 @@ When a worker claims a pending task, a UUID is generated:
 task.claim_id = str(uuid.uuid4())
 ```
 
-This provides a unique identity for the generated claim.
+The claim safety mechanism checks that:
+
+- The task exists.
+- The task is currently RUNNING.
+- The worker matches the assigned worker.
+- The supplied claim ID matches the active claim.
+
+This helps reject stale or invalid completion attempts.
 
 ### Day 27 Implementation Files
 
@@ -334,12 +341,108 @@ day27_wk5/
 Run the Day 27 test suite:
 
 ```bash
-python -m pytest day27_wk5 -v
+python -m pytest day27_wk5/ -v
 ```
 
-The combined Day 5 and Day 27 regression verification completed successfully:
+The combined Day 5 and Day 27 regression verification completed successfully.
 
-**13 tests passed.**
+**Combined test result: 13 tests passed.**
+
+## ♻️ Day 28 – Node Failure Recovery
+
+Day 28 introduces a dedicated node failure recovery component to improve task continuity when a peer node becomes unavailable.
+
+The recovery mechanism works with the existing TaskStore and requeues eligible unfinished tasks assigned to a failed node.
+
+### Key Implementations
+
+- **Node Failure Detection:** Responds to peer state changes indicating that a node has become DEAD.
+- **Task Recovery:** Identifies unfinished tasks associated with the failed node.
+- **Task Requeueing:** Requeues eligible tasks for further processing.
+- **Recovery Tracking:** Maintains recovery information through a dedicated recovery component.
+- **Existing Store Integration:** Uses the existing TaskStore recovery functionality.
+- **Automated Testing:** Includes dedicated tests for node recovery behavior.
+
+### Recovery Workflow
+
+1. A peer becomes unavailable and is marked DEAD.
+2. The recovery component identifies the affected node.
+3. Unfinished tasks assigned to that node are considered for recovery.
+4. Eligible tasks are returned to the pending queue.
+5. Available workers can claim and execute the recovered tasks.
+6. Retry restrictions continue to govern task execution attempts.
+
+### Day 28 Implementation Files
+
+```text
+day28_wk5/
+│
+├── __init__.py
+├── node_recovery.py
+├── test_node_recovery.py
+└── README.md
+```
+
+**Day 28 outcome:** Added a dedicated node failure recovery component with automated recovery tests.
+
+## 🔁 Day 29 – Duplicate Execution Prevention
+
+Day 29 introduces idempotency-based duplicate submission protection to prevent repeated task submission requests from creating multiple accepted tasks.
+
+The implementation uses a dedicated `DuplicateExecutionGuard` and integrates it into the node request-handling flow and remote task submission process.
+
+### Key Implementations
+
+- **Idempotency Keys:** Uses unique request IDs to identify task submission requests.
+- **Duplicate Detection:** Checks whether a successful response already exists for the same idempotency key.
+- **Response Caching:** Stores successful TASK_ACCEPTED responses.
+- **Concurrent Request Protection:** Uses asynchronous locks to coordinate requests sharing the same key.
+- **Retry Support:** Does not cache failed or rejected submission responses.
+- **Remote Executor Integration:** Generates a UUID-based request ID for each new task submission.
+- **Request Propagation:** Passes the request ID when forwarding tasks to another peer.
+- **Forwarded Task Protection:** Uses the task ID as a fallback idempotency key for forwarded requests without a request ID.
+
+### Duplicate Submission Workflow
+
+1. The RemoteExecutor generates a unique request ID.
+2. The request ID is included in the SUBMIT_TASK message.
+3. The receiving node checks the duplicate execution guard.
+4. If the same key has already been accepted, the cached response is returned.
+5. Otherwise, the submission operation is executed.
+6. Successful acceptance responses are cached for subsequent duplicate requests.
+7. The request ID is propagated when the task is forwarded to another peer.
+
+### Implementation Files
+
+```text
+day29_wk5/
+│
+├── __init__.py
+├── duplicate_guard.py
+├── test_duplicate_guard.py
+└── README.md
+```
+
+### Test Coverage
+
+| Test Case | Result |
+|---|---|
+| Duplicate submission returns the same response | PASS |
+| Concurrent duplicate submissions execute once | PASS |
+| Different idempotency keys work independently | PASS |
+| Rejected submission can be retried | PASS |
+| Empty idempotency key is rejected | PASS |
+| Failed submission is not cached | PASS |
+
+**Day 29 test result: 6/6 tests passed.**
+
+### Limitations
+
+- The duplicate response cache is maintained in memory.
+- Cached entries do not survive node restarts.
+- The implementation provides duplicate submission protection, not a guarantee of exactly-once execution across distributed failures.
+- Each new RemoteExecutor submission call generates a new request ID.
+- Persistent idempotency storage and recovery across restarts remain possible future enhancements.
 
 ## 🛠️ Technology Stack
 
@@ -352,7 +455,7 @@ The combined Day 5 and Day 27 regression verification completed successfully:
 | cloudpickle | Function serialization |
 | HMAC-SHA256 | Message authentication |
 | SHA-1 | Node identifiers |
-| UUID | Unique task claim identifiers |
+| UUID | Unique task and claim identifiers |
 | JSONL | Persistent logs and execution history |
 | pytest | Testing and validation |
 | Git & GitHub | Version control |
@@ -367,7 +470,7 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 | Week 2 | Peer discovery, routing, and resource coordination | Completed |
 | Week 3 | Routing reliability, analytics, and adaptive scheduling | Completed |
 | Week 4 | Scheduler integration, distributed execution, recovery, and timeout management | Completed through Day 25 |
-| Week 5 | Network stress testing and task claim safety | Day 27 reached |
+| Week 5 | Network testing, claim safety, node recovery, and duplicate submission protection | Day 29 reached |
 
 ### Week 1 – Core Communication and Node Foundations
 
@@ -437,7 +540,7 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 - Ensured completed tasks are not requeued.
 - Added validation for invalid timeout configurations.
 
-### Week 5 – Network Testing and Task Claim Safety
+### Week 5 – Network Testing, Recovery, and Duplicate Prevention
 
 **Day 26 – Multi-Process Network Stress Testing**
 
@@ -454,7 +557,25 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 - Added UUID-based claim identification.
 - Integrated claim identification into the task-claiming workflow.
 - Added dedicated claim safety implementation and tests.
-- Verified Day 5 and Day 27 changes through combined regression testing.
+- Verified claim ownership and claim identity during completion and failure operations.
+
+**Day 28 – Node Failure Recovery**
+
+- Created a dedicated node failure recovery component.
+- Integrated recovery with the existing TaskStore.
+- Added recovery of eligible unfinished tasks assigned to failed nodes.
+- Added automated node recovery tests.
+
+**Day 29 – Duplicate Execution Prevention**
+
+- Created the `DuplicateExecutionGuard` component.
+- Added idempotency-key-based duplicate request detection.
+- Implemented asynchronous locking for concurrent duplicate submissions.
+- Cached successful task acceptance responses.
+- Integrated the guard into the node request-handling workflow.
+- Added UUID-based request identification in RemoteExecutor.
+- Propagated request IDs when forwarding tasks.
+- Added six automated tests for duplicate submission behavior.
 
 ## 🧪 Testing and Validation
 
@@ -469,15 +590,17 @@ python -m pytest -v
 ### Run Individual Development Test Suites
 
 ```bash
-python -m pytest day19_wk3 -v
-python -m pytest day20_wk4 -v
-python -m pytest day21_wk4 -v
-python -m pytest day22_wk4 -v
-python -m pytest day23_wk4 -v
-python -m pytest day24_wk4 -v
-python -m pytest day25_wk4 -v
-python -m pytest day26_wk5 -v
-python -m pytest day27_wk5 -v
+python -m pytest day19_wk3/ -v
+python -m pytest day20_wk4/ -v
+python -m pytest day21_wk4/ -v
+python -m pytest day22_wk4/ -v
+python -m pytest day23_wk4/ -v
+python -m pytest day24_wk4/ -v
+python -m pytest day25_wk4/ -v
+python -m pytest day26_wk5/ -v
+python -m pytest day27_wk5/ -v
+python -m pytest day28_wk5/ -v
+python -m pytest day29_wk5/ -v
 ```
 
 ### Verified Milestone Results
@@ -492,9 +615,12 @@ python -m pytest day27_wk5 -v
 | Day 25 Timeout Management | 6 tests passed |
 | Day 26 Network Stress Testing | 9 tests passed |
 | Day 26 Network Requests | 1,000/1,000 successful |
-| Day 5 + Day 27 Regression | 13 tests passed |
+| Day 27 Claim Safety | Included in combined regression verification |
+| Day 28 Node Recovery | Dedicated recovery tests implemented |
+| Day 29 Duplicate Prevention | 6 tests passed |
+| Full Project Regression | Passed after Day 29 integration |
 
-*The 13-test result is for the combined Day 5 and Day 27 test run, not a standalone Day 27 test count.*
+*Individual milestone results are reported separately from the complete project regression suite.*
 
 ## 🚀 Installation and Setup
 
@@ -572,7 +698,11 @@ python -m pytest -v
 - [x] Authenticated TCP network stress testing
 - [x] Ten-process local network test
 - [x] Unique task claim identification
-- [x] Day 27 claim safety implementation and tests
+- [x] Task claim safety implementation
+- [x] Dedicated node failure recovery component
+- [x] Idempotency-based duplicate submission protection
+- [x] Concurrent duplicate submission tests
+- [ ] Persistent duplicate request cache across node restarts
 - [ ] Real multi-machine network stress testing
 - [ ] Larger-scale cluster benchmarking
 - [ ] Expanded end-to-end network failure testing
@@ -587,8 +717,9 @@ python -m pytest -v
 | Language | Python |
 | Architecture | Decentralized Peer-to-Peer |
 | Development Branch | Navya |
-| Latest Milestone | Day 27 |
-| Latest Combined Verification | 13 tests passed |
+| Latest Milestone | Day 29 |
+| Day 29 Tests | 6 passed |
+| Full Regression | Passed after Day 29 integration |
 | Repository | [Moulya-k-m/MeshWeaver](https://github.com/Moulya-k-m/MeshWeaver) |
 
 ---
@@ -597,12 +728,12 @@ python -m pytest -v
 
 ### 🕸️ MeshWeaver
 
-**Decentralized Communication · Reliable Routing · Intelligent Scheduling · Fault Tolerance · Network Stress Testing**
+**Decentralized Communication · Reliable Routing · Intelligent Scheduling · Fault Tolerance · Duplicate Submission Protection**
 
 *Building a more resilient approach to distributed task processing.*
 
 Developed as part of the Infotact Solutions internship project.
 
-**Week 5 · Day 27 Reached**
+**Week 5 · Day 29 Reached**
 
 </div>

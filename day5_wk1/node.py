@@ -18,6 +18,14 @@ from task_store import TaskStore
 from worker import worker_loop
 from security import sign, verify
 
+# Project root and Day 29 duplicate guard.
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parent.parent)
+)
+
+from day29_wk5.duplicate_guard import DuplicateExecutionGuard
+
 # Import the Week 3 routing logger.
 sys.path.insert(
     0,
@@ -55,6 +63,9 @@ class Node:
         )
 
         self.remote_tasks = {}
+
+        # Day 29: Duplicate execution protection.
+        self.duplicate_guard = DuplicateExecutionGuard()
 
         # Week 3: Initialize routing decision logger.
         project_root = Path(__file__).resolve().parent.parent
@@ -123,7 +134,29 @@ class Node:
             writer.close()
             await writer.wait_closed()
 
+    # Day 29: Duplicate request protection.
     async def handle_request(self, req):
+
+        kind = req.get("type") if isinstance(req, dict) else None
+        request_id = req.get("request_id") if isinstance(req, dict) else None
+
+        # Use the existing task ID for forwarded tasks
+        # when no request ID is supplied.
+        if kind == "FORWARD_TASK" and not request_id:
+            request_id = req.get("task_id")
+
+        # Preserve normal handling for requests without an ID.
+        if not request_id:
+            return await self._handle_request(req)
+
+        key = f"{kind}:{request_id}"
+
+        return await self.duplicate_guard.execute(
+            key,
+            lambda: self._handle_request(req)
+        )
+
+    async def _handle_request(self, req):
 
         kind = req.get("type") if isinstance(req, dict) else None
 
@@ -222,6 +255,7 @@ class Node:
                         {
                             "type": "FORWARD_TASK",
                             "task_id": task_id,
+                            "request_id": req.get("request_id"),
                             "payload": payload,
                             "origin": self.node_id,
                             "hops": 1,
@@ -510,7 +544,6 @@ class Node:
                     self.store.recovered,
                 )
 
-            # Corrected: TaskStore does not define self.store.restored.
             logging.info(
                 "Total tasks currently in store: %d",
                 len(self.store.tasks),

@@ -1,10 +1,16 @@
-﻿"""
+﻿
+
+"""
 Day 20 - Remote Executor
 Submits serialized Python functions to a MeshWeaver node.
+
+Day 29 enhancement:
+Uses a unique request ID for duplicate submission protection.
 """
 
 import asyncio
 import sys
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,6 +52,9 @@ class RemoteExecutor:
         self, *, host, tcp_port, task, args=(), kwargs=None
     ):
 
+        # Day 29: Generate one stable ID for this submission.
+        request_id = uuid.uuid4().hex
+
         encoded = serialize_call(
             task,
             args=args,
@@ -57,6 +66,7 @@ class RemoteExecutor:
             tcp_port,
             {
                 "type": "SUBMIT_TASK",
+                "request_id": request_id,
                 "payload": {
                     "operation": "REMOTE_CALL",
                     "encoded": encoded,
