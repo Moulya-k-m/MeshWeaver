@@ -10,8 +10,8 @@
 ![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python&logoColor=white)
 ![AsyncIO](https://img.shields.io/badge/AsyncIO-Asynchronous-purple)
 ![Protocol](https://img.shields.io/badge/Protocol-UDP-orange)
-![Tests](https://img.shields.io/badge/Tests-160_Passed-brightgreen)
-![Progress](https://img.shields.io/badge/Development-Day%2026-blue)
+![Tests](https://img.shields.io/badge/Tests-170_Passed-brightgreen)
+![Progress](https://img.shields.io/badge/Development-Day%2027-blue)
 ![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
 
 An asynchronous task execution broker designed to explore
@@ -163,7 +163,7 @@ execution limits, lifecycle records, and result caches.
 | Remote status query | Completed |
 | Task owner validation | Completed |
 | Status query retries and timeouts | Completed |
-| Persistent task storage | Planned |
+| Persistent task storage | Completed (Optional SQLite) |
 | Shutdown timeout management | Completed |
 | Synchronous task protection | Completed |
 | Multi-worker scheduling | Completed |
@@ -200,7 +200,9 @@ MeshWeaver/
 │   ├── failure_threshold_demo.py
 │   ├── pool_cancellation_demo.py
 │   ├── pool_status_demo.py
-│   └── pool_reliability_demo.py
+│   ├── pool_reliability_demo.py
+│   ├── task_storage.py
+│   └── persistence_demo.py
 │
 ├── tests/
 │   ├── __init__.py
@@ -222,7 +224,8 @@ MeshWeaver/
 │   ├── test_failure_threshold.py
 │   ├── test_pool_cancellation.py
 │   ├── test_pool_status.py
-│   └── test_pool_reliability.py
+│   ├── test_pool_reliability.py
+│   └── test_task_storage.py
 │
 ├── docs/
 │   ├── week1-progress.md
@@ -241,7 +244,8 @@ MeshWeaver/
 │   ├── dec03-progress.md
 │   ├── dec04-progress.md
 │   ├── dec05-progress.md
-│   └── dec06-progress.md
+│   ├── dec06-progress.md
+│   └── dec07-progress.md
 │
 ├── .gitignore
 ├── requirements.txt
@@ -2993,6 +2997,374 @@ The second represents successful tasks.
 
 </details>
 
+<details open>
+<summary><b>Day 27 - Persistent Task History Using SQLite</b></summary>
+
+**Planned Date:** December 7, 2026
+
+**Implementation Date:** December 8, 2026
+
+### Objective
+
+Introduce optional persistent submission history using
+SQLite while preserving asynchronous task execution,
+bounded in-memory routing and worker pool reliability.
+
+### Activities Completed
+
+- Implemented the TaskStorage class.
+- Created the SQLite task history schema.
+- Added optional database configuration.
+- Integrated submission metadata recording.
+- Integrated terminal outcome recording.
+- Added UTC timestamps.
+- Added failure and cancellation information.
+- Implemented historical record retrieval.
+- Implemented state-based history filtering.
+- Added persistent submission statistics.
+- Added storage error tracking.
+- Protected duplicate task identifiers.
+- Protected terminal records.
+- Preserved bounded in-memory task routes.
+- Verified historical record retrieval after pool reopening.
+- Added 10 dedicated automated tests.
+- Verified all 170 automated tests.
+- Completed live multi-worker persistence testing.
+
+### Persistence Architecture
+
+```mermaid
+flowchart TD
+    A[Application] --> B[Worker Pool]
+    B --> C[Task Scheduler]
+    B --> D[In-Memory Routes]
+    B --> E[TaskStorage]
+    C --> F[Worker 1]
+    C --> G[Worker 2]
+    F --> H[Submission Outcome]
+    G --> H
+    H --> B
+    E --> I[(SQLite Database)]
+    I --> J[Historical Metadata]
+```
+
+### Database Schema
+
+| Field | Type | Description |
+|---|---|---|
+| task_id | TEXT | Unique task identifier |
+| worker_port | INTEGER | Assigned worker port |
+| state | TEXT | Local submission state |
+| submitted_at | TEXT | UTC submission timestamp |
+| completed_at | TEXT | UTC finalization timestamp |
+| error | TEXT | Failure or cancellation details |
+
+### Persistent Submission Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> SUBMITTED
+    SUBMITTED --> COMPLETED
+    SUBMITTED --> FAILED
+    SUBMITTED --> CANCELLED
+    COMPLETED --> [*]
+    FAILED --> [*]
+    CANCELLED --> [*]
+```
+
+Persistent states describe local tracked submission
+outcomes rather than the complete remote worker lifecycle.
+
+### Configuration
+
+Persistence is optional and disabled by default.
+
+```python
+from meshweaver.worker_pool import WorkerPool
+
+pool = WorkerPool(
+    history_limit=256,
+    database_path="meshweaver-history.db",
+)
+```
+
+The memory history limit does not restrict the number
+of records retained in SQLite.
+
+### TaskStorage API
+
+| Method | Purpose |
+|---|---|
+| record_submission() | Record submission metadata |
+| record_completion() | Record terminal outcome |
+| get_task() | Retrieve historical record |
+| list_tasks() | Retrieve filtered records |
+| get_statistics() | Retrieve state counts |
+
+### WorkerPool Persistence API
+
+| Method | Purpose |
+|---|---|
+| get_persisted_task() | Retrieve historical metadata |
+| list_persisted_tasks() | Retrieve historical records |
+| get_persistence_status() | Retrieve persistence statistics |
+
+### Usage Example
+
+With an initialized worker pool:
+
+```python
+def square(number):
+    return number * number
+
+task_id, submission = await pool.submit_tracked(
+    square,
+    5,
+)
+
+result = await submission
+
+record = pool.get_persisted_task(task_id)
+
+print(result)
+print(record)
+
+print(
+    pool.list_persisted_tasks(
+        state="COMPLETED",
+        limit=10,
+    )
+)
+
+print(pool.get_persistence_status())
+```
+
+### Persistent Recording Workflow
+
+```mermaid
+flowchart TD
+    A[Tracked Submission] --> B[Select Worker]
+    B --> C{Persistence Enabled?}
+    C -->|Yes| D[Record SUBMITTED]
+    C -->|No| E[Dispatch Task]
+    D -->|Success| E
+    D -->|Failure| F[Reject Submission]
+    E --> G[Execute Task]
+    G --> H[Finalize Submission]
+    H --> I{Persistence Enabled?}
+    I -->|Yes| J[Record Terminal Outcome]
+    I -->|No| K[Finalize Memory Route]
+    J --> K
+    K --> L[Apply History Limit]
+```
+
+### Storage Behavior
+
+| Scenario | Behavior |
+|---|---|
+| Duplicate identifier | Integrity error |
+| Unknown task | Returns None |
+| Repeated terminal update | Returns False |
+| Invalid state | ValueError |
+| Persistence disabled | Historical APIs raise RuntimeError |
+| Submission storage failure | Log error and reject submission |
+| Completion storage failure | Log error and increment counter |
+
+### Dedicated Automated Tests
+
+```bash
+python -m unittest tests.test_task_storage -v
+```
+
+| Test Scenario | Result |
+|---|---|
+| Database initialization | Passed |
+| Database reopening | Passed |
+| Duplicate and terminal protection | Passed |
+| Failed and cancelled outcomes | Passed |
+| History filtering and statistics | Passed |
+| Invalid input validation | Passed |
+| Submission recording | Passed |
+| Successful completion | Passed |
+| Multi-worker persistence | Passed |
+| Optional persistence configuration | Passed |
+
+```text
+Ran 10 tests in 1.367s
+
+OK
+```
+
+### Complete Regression Testing
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+```text
+Ran 170 tests in 22.118s
+
+OK
+```
+
+| Metric | Result |
+|---|---:|
+| Previous tests | 160 |
+| New tests | 10 |
+| Total passed | 170 |
+| Failures | 0 |
+| Errors | 0 |
+| Pass rate | 100% |
+
+### Live Demonstration
+
+```bash
+python -m meshweaver.persistence_demo
+```
+
+The demonstration uses a temporary SQLite database
+and two localhost UDP workers.
+
+### Actual Demonstration Output
+
+```text
+MESHWEAVER - DAY 27
+PERSISTENT TASK HISTORY USING SQLITE
+
+Database created: True
+Persistence enabled: True
+
+Registered workers: [54248, 54250]
+Worker health: {54248: True, 54250: True}
+
+Task 2 -> 4 | State: COMPLETED | Worker: 54248
+Task 3 -> 9 | State: COMPLETED | Worker: 54250
+Task 4 -> 16 | State: COMPLETED | Worker: 54248
+Task 5 -> 25 | State: COMPLETED | Worker: 54250
+
+Persisted failure state: FAILED
+
+Initial persisted state: SUBMITTED
+Remote task state: RUNNING
+Cancellation accepted: True
+Cancellation response: Task cancelled
+Persisted cancellation state: CANCELLED
+
+Memory history capacity: 2
+Finished routes: 2
+Evicted routes: 4
+Persistent records: 6
+
+Completed records: 4
+Failed records: 1
+Cancelled records: 1
+
+Storage errors: 0
+Total assigned: 6
+Successful: 4
+Unsuccessful: 2
+Pending: 0
+
+Original pool closed: True
+
+Restored records: 6
+Restored live routes: []
+Historical metadata restored successfully.
+No automatic task replay performed.
+
+All demonstration assertions passed.
+
+Pool closed: True
+Worker shutdown completed.
+Temporary database removed: True
+
+DAY 27 DEMONSTRATION COMPLETED
+```
+
+The output above is a condensed representation of the
+verified live demonstration.
+
+### Worker Distribution
+
+| Worker | Assigned | Successful | Unsuccessful | Pending |
+|---|---:|---:|---:|---:|
+| 54248 | 3 | 2 | 1 | 0 |
+| 54250 | 3 | 2 | 1 | 0 |
+| Total | 6 | 4 | 2 | 0 |
+
+The unsuccessful submissions represent one intentional
+execution failure and one intentional cancellation.
+
+### Persistent Outcome Distribution
+
+```mermaid
+pie showData
+    title Persistent Submission Outcomes
+    "Completed" : 4
+    "Intentional Failure" : 1
+    "Cancelled" : 1
+```
+
+### Historical Record Retention
+
+| Metric | Value |
+|---|---:|
+| Finished memory routes | 2 |
+| Evicted memory routes | 4 |
+| Persistent SQLite records | 6 |
+| Restored historical records | 6 |
+| Restored live routes | 0 |
+| Storage errors | 0 |
+
+```mermaid
+xychart-beta
+    title "Historical Record Retention"
+    x-axis ["Memory", "SQLite", "Reopened Pool"]
+    y-axis "Records" 0 --> 6
+    bar [2, 6, 6]
+```
+
+### Technical Learning
+
+- SQLite schema design.
+- Parameterized SQL operations.
+- Database transaction management.
+- Persistent submission lifecycle management.
+- Historical filtering and aggregation.
+- Optional persistence configuration.
+- UTC timestamp management.
+- Separation of live routes and historical records.
+- Multi-worker persistence integration testing.
+
+### Limitations
+
+- Persistence applies to tracked submissions.
+- Database operations are synchronous.
+- Persistent history has no automatic retention policy.
+- Remote QUEUED and RUNNING states are not persisted.
+- Task functions, arguments and results are not persisted.
+- Historical metadata does not restore live connections.
+- Automatic task replay is not implemented.
+- Unexpected termination may leave SUBMITTED records.
+- Separate process restart and crash recovery are unverified.
+- Database failure injection remains untested.
+- High-load storage performance remains unverified.
+
+### Files Created and Modified
+
+- `meshweaver/task_storage.py`
+- `meshweaver/worker_pool.py`
+- `meshweaver/persistence_demo.py`
+- `tests/test_task_storage.py`
+- `docs/dec07-progress.md`
+- `README.md`
+
+### Detailed Documentation
+
+[View Day 27 Documentation](docs/dec07-progress.md)
+
+</details>
+
 
 
 ---
@@ -3069,6 +3441,10 @@ python -m meshweaver.pool_status_demo
 python -m meshweaver.pool_reliability_demo
 ```
 
+```bash
+python -m meshweaver.persistence_demo
+```
+
 
 
 ### Scheduling API Usage
@@ -3117,19 +3493,20 @@ Equal workloads are resolved using round-robin rotation.
 | Dec 4 | Pool-Level Task Cancellation | 10 | 140 |
 | Dec 5 | Pool-Level Task Status Routing | 10 | 150 |
 | Dec 6 | Worker Pool Reliability | 10 | 160 |
+| Dec 7 | Persistent Task History | 10 | 170 |
 
 ```mermaid
 xychart-beta
     title "Automated Testing Growth"
-    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2", "Dec 3", "Dec 4", "Dec 5", "Dec 6"]
-    y-axis "Passed Tests" 0 --> 160
-    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160]
+    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2", "Dec 3", "Dec 4", "Dec 5", "Dec 6", "Dec 7"]
+    y-axis "Passed Tests" 0 --> 170
+    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170]
 ```
 
 ### Latest Test Execution
 
 ```text
-Ran 160 tests in 18.707s
+Ran 170 tests in 22.118s
 
 OK
 ```
@@ -3155,7 +3532,8 @@ OK
 | Pool-Level Task Cancellation | 10 | Passed |
 | Pool-Level Task Status Routing | 10 | Passed |
 | Worker Pool Reliability | 10 | Passed |
-| **Total** | **160** | **Passed** |
+| Persistent Task History | 10 | Passed |
+| **Total** | **170** | **Passed** |
 
 ---
 
@@ -3188,7 +3566,7 @@ OK
 - [x] Shutdown timeout management
 - [x] Synchronous task protection
 - [x] Concurrent shutdown handling
-- [ ] Persistent task storage
+- [x] Persistent task storage
 - [x] Multi-worker task scheduling
 - [x] Round-robin task distribution
 - [x] Worker availability checks
@@ -3249,6 +3627,13 @@ OK
 - [x] Shutdown control-operation protection
 - [x] Worker pool reliability integration demonstration
 - [x] 160 automated tests milestone
+- [x] Optional SQLite persistence
+- [x] Persistent submission metadata
+- [x] Terminal outcome recording
+- [x] Historical filtering and statistics
+- [x] Database reopening verification
+- [x] Multi-worker persistence demonstration
+- [x] 170 automated tests milestone
 - [x] Extended integration testing
 - [ ] Final project documentation
 
@@ -3283,8 +3668,16 @@ OK
 - Pool-level cancellation is available for tracked submissions.
 - Pool-level status routing is available for tracked submissions.
 - Finished task routing history is bounded and stored in memory.
+- Optional SQLite storage preserves tracked submission metadata.
+- Persistent history does not restore live worker connections.
+- Database operations are synchronous.
+- Persistent records have no automatic retention policy.
+- Unexpected termination may leave SUBMITTED records.
+- Separate process crash recovery remains unverified.
+- Database failure injection remains untested.
 - Active task routes are protected from history eviction.
-- Evicted routes cannot be queried through the pool.
+- Evicted routes cannot be queried through live routing APIs.
+- Historical metadata remains retrievable when persistence is enabled.
 - Retained routes depend on original client availability.
 - Health checks still hold the pool lock during communication.
 - Remote status history is not persisted across worker restarts.
@@ -3315,6 +3708,7 @@ OK
 - [December 4 Progress](docs/dec04-progress.md)
 - [December 5 Progress](docs/dec05-progress.md)
 - [December 6 Progress](docs/dec06-progress.md)
+- [December 7 Progress](docs/dec07-progress.md)
 
 ---
 
@@ -3328,8 +3722,8 @@ OK
 | Project | MeshWeaver |
 | Domain | Distributed Systems & Edge Computing |
 | Development Branch | Ameesha |
-| Latest Development Day | Day 26 |
-| Automated Tests Passed | 160 |
+| Latest Development Day | Day 27 |
+| Automated Tests Passed | 170 |
 
 ### Contributions
 
@@ -3356,6 +3750,6 @@ Python Development Internship.
 
 **Project Status: Active Development**
 
-**Last Updated: 6 December 2026**
+**Last Updated: 8 December 2026**
 
 </div>

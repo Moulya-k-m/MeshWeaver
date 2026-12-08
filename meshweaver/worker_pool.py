@@ -7,6 +7,7 @@ import uuid
 from collections import OrderedDict
 
 from meshweaver.broker import start_client
+from meshweaver.task_storage import TaskStorage
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,7 @@ class WorkerPool:
         backoff_max=8.0,
         failure_threshold=1,
         history_limit=256,
+        database_path=None,
     ):
         if (
             isinstance(failure_threshold, bool)
@@ -74,6 +76,14 @@ class WorkerPool:
         self.task_routes = {}
         self.finished_routes = OrderedDict()
         self.evicted_routes = 0
+
+        self.storage_errors = 0
+
+        self.task_storage = (
+            TaskStorage(database_path)
+            if database_path is not None
+            else None
+        )
 
         self.monitor_task = None
         self.monitor_interval = None
@@ -761,6 +771,23 @@ class WorkerPool:
             client = entry["client"]
             task_id = uuid.uuid4().hex
 
+            if self.task_storage is not None:
+
+                try:
+                    self.task_storage.record_submission(
+                        task_id,
+                        port,
+                    )
+
+                except Exception:
+                    self.storage_errors += 1
+
+                    logger.exception(
+                        "Persistent submission recording failed"
+                    )
+
+                    raise
+
             entry["assigned"] += 1
 
             route = {
@@ -787,12 +814,61 @@ class WorkerPool:
             def finalize(task):
                 route["active"] = False
 
+                error = None
+
                 if task.cancelled():
+
                     entry["failed"] += 1
+                    state = "CANCELLED"
+                    error = "Local submission cancelled"
+
                 elif task.exception() is not None:
+
                     entry["failed"] += 1
+
+                    exception = task.exception()
+
+                    error = (
+                        f"{type(exception).__name__}: "
+                        f"{exception}"
+                    )
+
+                    if (
+                        isinstance(exception, RuntimeError)
+                        and str(exception) == "Task cancelled"
+                    ):
+                        state = "CANCELLED"
+                    else:
+                        state = "FAILED"
+
                 else:
+
                     entry["successful"] += 1
+                    state = "COMPLETED"
+
+                if self.task_storage is not None:
+
+                    try:
+                        updated = (
+                            self.task_storage.record_completion(
+                                task_id,
+                                state,
+                                error,
+                            )
+                        )
+
+                        if not updated:
+                            raise RuntimeError(
+                                "Persistent task record unavailable"
+                            )
+
+                    except Exception:
+
+                        self.storage_errors += 1
+
+                        logger.exception(
+                            "Persistent completion recording failed"
+                        )
 
                 route.pop("submission", None)
 
@@ -932,6 +1008,51 @@ class WorkerPool:
         finally:
 
             entry["control_operations"] -= 1
+
+    def get_persisted_task(self, task_id):
+        """Retrieve historical submission metadata."""
+
+        if self.task_storage is None:
+            raise RuntimeError(
+                "Persistent storage is disabled"
+            )
+
+        return self.task_storage.get_task(task_id)
+
+    def list_persisted_tasks(
+        self,
+        state=None,
+        limit=100,
+    ):
+        """List historical submissions."""
+
+        if self.task_storage is None:
+            raise RuntimeError(
+                "Persistent storage is disabled"
+            )
+
+        return self.task_storage.list_tasks(
+            state=state,
+            limit=limit,
+        )
+
+    def get_persistence_status(self):
+        """Return storage configuration and statistics."""
+
+        return {
+            "enabled": self.task_storage is not None,
+            "database_path": (
+                str(self.task_storage.database_path)
+                if self.task_storage is not None
+                else None
+            ),
+            "storage_errors": self.storage_errors,
+            "statistics": (
+                self.task_storage.get_statistics()
+                if self.task_storage is not None
+                else None
+            ),
+        }
 
     def get_worker_stats(self):
         """Return worker health and distribution metrics."""
