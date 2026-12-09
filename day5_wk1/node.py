@@ -65,7 +65,15 @@ class Node:
         self.remote_tasks = {}
 
         # Day 29: Duplicate execution protection.
-        self.duplicate_guard = DuplicateExecutionGuard()
+        duplicate_journal_path = (
+                Path(__file__).resolve().parent.parent
+                 / "data"
+                / f"node_{tcp_port}_duplicate_requests.jsonl"
+            )
+
+        self.duplicate_guard = DuplicateExecutionGuard(
+         duplicate_journal_path
+        )
 
         # Week 3: Initialize routing decision logger.
         project_root = Path(__file__).resolve().parent.parent

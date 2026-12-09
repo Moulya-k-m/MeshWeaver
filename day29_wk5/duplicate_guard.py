@@ -1,21 +1,57 @@
 
 import asyncio
+import json
+import os
 from collections.abc import Awaitable, Callable
 
 
 class DuplicateExecutionGuard:
-    """
-    Prevents repeated submissions with the same idempotency key
-    from creating multiple accepted tasks.
 
-    Successful responses are cached for the lifetime of this guard.
-    Failed or rejected submissions can be retried.
-    """
-
-    def __init__(self):
+    def __init__(self, journal_path=None):
         self._results = {}
         self._locks = {}
         self._locks_lock = asyncio.Lock()
+        self.journal_path = journal_path
+
+        if journal_path:
+            self._load()
+
+    def _load(self):
+        if not os.path.exists(self.journal_path):
+            return
+
+        with open(self.journal_path, "r", encoding="utf-8") as file:
+            for line in file:
+                try:
+                    record = json.loads(line)
+
+                    if (
+                        record.get("op") == "cache"
+                        and isinstance(record.get("key"), str)
+                        and isinstance(record.get("response"), dict)
+                        and record["response"].get("type") == "TASK_ACCEPTED"
+                    ):
+                        self._results[record["key"]] = record["response"]
+
+                except (ValueError, TypeError, KeyError):
+                    continue
+
+    def _persist(self, key, response):
+        if not self.journal_path:
+            return
+
+        directory = os.path.dirname(self.journal_path)
+        if directory:
+            os.makedirs(directory, exist_ok=True)
+
+        with open(self.journal_path, "a", encoding="utf-8") as file:
+            file.write(json.dumps({
+                "op": "cache",
+                "key": key,
+                "response": response,
+            }) + "\n")
+            file.flush()
+            os.fsync(file.fileno())
 
     async def _get_lock(self, key):
         async with self._locks_lock:
@@ -44,6 +80,7 @@ class DuplicateExecutionGuard:
                 raise TypeError("submit must return a dictionary")
 
             if response.get("type") == "TASK_ACCEPTED":
+                self._persist(idempotency_key, response)
                 self._results[idempotency_key] = dict(response)
 
             return dict(response)

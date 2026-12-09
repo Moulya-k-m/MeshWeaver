@@ -27,6 +27,7 @@ By considering node reliability, available resources, execution performance, and
 - Implement timeout detection and bounded retry management.
 - Improve task claim identification and safety.
 - Prevent duplicate task submissions using idempotency keys.
+- Persist idempotency results across node restarts.
 - Validate task processing through automated and network stress tests.
 
 ## 🏗️ System Architecture
@@ -61,6 +62,8 @@ flowchart TD
     U --> V[Claim Safety]
     W[Task Submission] --> X[Duplicate Execution Guard]
     X --> G
+    X --> Y[Persistent Idempotency Journal]
+    Y --> X
 ```
 
 ### How It Works
@@ -77,7 +80,8 @@ flowchart TD
 10. **Timeout Management:** Tasks exceeding their execution timeout can be requeued when retry limits permit.
 11. **Claim Safety:** Unique claim identifiers distinguish individual task claims.
 12. **Duplicate Submission Protection:** Repeated requests carrying the same idempotency key reuse the cached acceptance response.
-13. **Stress Testing:** Concurrent workers and real TCP connections validate task processing and network communication.
+13. **Persistent Cache Recovery:** Previously accepted responses are restored from a JSONL journal after a node restart.
+14. **Stress Testing:** Concurrent workers and real TCP connections validate task processing and network communication.
 
 ## ✨ Key Features
 
@@ -104,6 +108,7 @@ flowchart TD
 | Claim Safety | Validation of task ownership and claim identity |
 | Duplicate Submission Protection | Idempotency-based caching of successful task acceptance responses |
 | Concurrent Duplicate Handling | Asynchronous locking to prevent repeated submissions with the same key |
+| Persistent Idempotency Cache | JSONL-based storage and restoration of accepted responses across node restarts |
 
 ## 🧠 Intelligent Scheduling
 
@@ -154,6 +159,7 @@ The system includes mechanisms to handle node failures and reduce the impact of 
 - Requeues eligible timed-out tasks for another execution attempt.
 - Introduces unique identifiers for task claims.
 - Supports claim-related safety checks.
+- Restores previously cached task acceptance responses after node restarts.
 
 These mechanisms help improve task continuity in a distributed environment.
 
@@ -329,7 +335,6 @@ This helps reject stale or invalid completion attempts.
 
 ```text
 day27_wk5/
-│
 ├── __init__.py
 ├── claim_safety.py
 ├── test_claim_safety.py
@@ -340,13 +345,11 @@ day27_wk5/
 
 Run the Day 27 test suite:
 
-```bash
+```powershell
 python -m pytest day27_wk5/ -v
 ```
 
-The combined Day 5 and Day 27 regression verification completed successfully.
-
-**Combined test result: 13 tests passed.**
+**Day 27 test coverage:** Five dedicated claim safety tests.
 
 ## ♻️ Day 28 – Node Failure Recovery
 
@@ -376,7 +379,6 @@ The recovery mechanism works with the existing TaskStore and requeues eligible u
 
 ```text
 day28_wk5/
-│
 ├── __init__.py
 ├── node_recovery.py
 ├── test_node_recovery.py
@@ -416,33 +418,100 @@ The implementation uses a dedicated `DuplicateExecutionGuard` and integrates it 
 
 ```text
 day29_wk5/
-│
 ├── __init__.py
 ├── duplicate_guard.py
 ├── test_duplicate_guard.py
 └── README.md
 ```
 
-### Test Coverage
+### Day 29 Test Coverage
 
 | Test Case | Result |
 |---|---|
-| Duplicate submission returns the same response | PASS |
+| Duplicate submission returns the same task | PASS |
 | Concurrent duplicate submissions execute once | PASS |
-| Different idempotency keys work independently | PASS |
+| Different idempotency keys create independent tasks | PASS |
 | Rejected submission can be retried | PASS |
 | Empty idempotency key is rejected | PASS |
 | Failed submission is not cached | PASS |
 
 **Day 29 test result: 6/6 tests passed.**
 
-### Limitations
+## 💾 Day 30 – Persistent Idempotency Cache
 
-- The duplicate response cache is maintained in memory.
-- Cached entries do not survive node restarts.
-- The implementation provides duplicate submission protection, not a guarantee of exactly-once execution across distributed failures.
-- Each new RemoteExecutor submission call generates a new request ID.
-- Persistent idempotency storage and recovery across restarts remain possible future enhancements.
+Day 30 extends the Day 29 duplicate execution prevention mechanism by introducing persistent storage for idempotency results.
+
+Previously, accepted responses were stored only in memory. If a node restarted, the duplicate execution guard lost its cached responses.
+
+Day 30 addresses this limitation using a JSON Lines (JSONL) journal to store accepted responses and restore them when the node starts again.
+
+### Key Implementations
+
+- **Persistent Cache:** Stores successful task acceptance responses in a JSONL journal.
+- **Journal Initialization:** Accepts a journal file path when initializing `DuplicateExecutionGuard`.
+- **Cache Restoration:** Loads previously stored idempotency results during initialization.
+- **Persistent Writes:** Appends accepted responses to the journal.
+- **Data Integrity:** Flushes and synchronizes journal writes to disk.
+- **Corrupted Entry Handling:** Skips malformed journal entries during recovery.
+- **Rejected Response Protection:** Does not persist rejected or unsuccessful responses.
+- **Concurrency Protection:** Retains asynchronous per-key locks to prevent concurrent duplicate submissions.
+- **Node Integration:** Uses a node-specific journal file for persistent duplicate request storage.
+
+### Persistent Cache Workflow
+
+1. A task submission request arrives with an idempotency key.
+2. The duplicate execution guard checks its in-memory cache.
+3. If a matching accepted response exists, the cached response is returned.
+4. Otherwise, the submission operation is executed.
+5. If the response is `TASK_ACCEPTED`, it is written to the JSONL journal.
+6. The response is stored in the in-memory cache.
+7. When the node restarts, the journal is loaded and previously accepted responses are restored.
+8. Repeated requests using the same idempotency key receive the previously stored acceptance response.
+
+### Journal Storage
+
+Each accepted response is stored as a JSONL record containing:
+
+- Operation type (`cache`).
+- Idempotency key.
+- Original task acceptance response.
+
+The node uses a separate journal file for duplicate request persistence:
+
+```text
+data/node_{tcp_port}_duplicate_requests.jsonl
+```
+
+### Day 30 Implementation Files
+
+```text
+day30_wk5/
+├── __init__.py
+├── README.md
+└── test_persistent_cache.py
+```
+
+The persistent cache implementation extends the existing Day 29 `DuplicateExecutionGuard` and integrates with the node initialization in `day5_wk1/node.py`.
+
+### Day 30 Test Coverage
+
+| Test Case | Description | Result |
+|---|---|---|
+| Cache survives restart | Verifies previously accepted responses are restored after creating a new guard instance | PASS |
+| Corrupted journal entries are ignored | Verifies malformed JSONL entries do not prevent cache restoration | PASS |
+| Rejected responses are not persisted | Verifies unsuccessful responses are not restored from the journal | PASS |
+
+**Day 30 test result: 3/3 tests passed.**
+
+### Day 30 Outcome
+
+- Duplicate submission protection now survives node restarts.
+- Previously accepted responses are restored from persistent storage.
+- Corrupted journal entries are skipped during loading.
+- Rejected responses are not stored in the persistent cache.
+- Existing Day 29 duplicate submission protection is retained.
+
+*Note: Persistent idempotency caching improves duplicate submission handling across restarts. It does not by itself guarantee exactly-once task execution across all distributed failures.*
 
 ## 🛠️ Technology Stack
 
@@ -456,7 +525,7 @@ day29_wk5/
 | HMAC-SHA256 | Message authentication |
 | SHA-1 | Node identifiers |
 | UUID | Unique task and claim identifiers |
-| JSONL | Persistent logs and execution history |
+| JSONL | Persistent logs, execution history, and idempotency journal |
 | pytest | Testing and validation |
 | Git & GitHub | Version control |
 
@@ -470,7 +539,7 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 | Week 2 | Peer discovery, routing, and resource coordination | Completed |
 | Week 3 | Routing reliability, analytics, and adaptive scheduling | Completed |
 | Week 4 | Scheduler integration, distributed execution, recovery, and timeout management | Completed through Day 25 |
-| Week 5 | Network testing, claim safety, node recovery, and duplicate submission protection | Day 29 reached |
+| Week 5 | Network testing, claim safety, node recovery, duplicate prevention, and persistent idempotency | Day 30 reached |
 
 ### Week 1 – Core Communication and Node Foundations
 
@@ -540,7 +609,7 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 - Ensured completed tasks are not requeued.
 - Added validation for invalid timeout configurations.
 
-### Week 5 – Network Testing, Recovery, and Duplicate Prevention
+### Week 5 – Network Testing, Recovery, and Persistent Duplicate Prevention
 
 **Day 26 – Multi-Process Network Stress Testing**
 
@@ -577,19 +646,30 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 - Propagated request IDs when forwarding tasks.
 - Added six automated tests for duplicate submission behavior.
 
+**Day 30 – Persistent Idempotency Cache**
+
+- Extended `DuplicateExecutionGuard` to support a persistent journal path.
+- Implemented JSONL-based storage of accepted responses.
+- Added automatic cache restoration during initialization.
+- Integrated a node-specific duplicate request journal.
+- Added handling for corrupted journal entries.
+- Ensured rejected responses are not persisted.
+- Added three automated tests for persistent cache behavior.
+- Verified all nine Day 29 and Day 30 tests together.
+
 ## 🧪 Testing and Validation
 
 MeshWeaver uses `pytest` for automated testing and validation of its components.
 
 ### Run the Complete Test Suite
 
-```bash
+```powershell
 python -m pytest -v
 ```
 
 ### Run Individual Development Test Suites
 
-```bash
+```powershell
 python -m pytest day19_wk3/ -v
 python -m pytest day20_wk4/ -v
 python -m pytest day21_wk4/ -v
@@ -601,13 +681,22 @@ python -m pytest day26_wk5/ -v
 python -m pytest day27_wk5/ -v
 python -m pytest day28_wk5/ -v
 python -m pytest day29_wk5/ -v
+python -m pytest day30_wk5/ -v
 ```
+
+### Day 29 and Day 30 Combined Testing
+
+```powershell
+python -m pytest day29_wk5/ day30_wk5/ -v
+```
+
+**Combined result: 9/9 tests passed.**
 
 ### Verified Milestone Results
 
 | Milestone | Verified Result |
 |---|---|
-| Day 14 Three-Node Integration | 1 integration test passed after clearing occupied UDP ports |
+| Day 14 Three-Node Integration | Three-node integration test passed |
 | Day 22 Recovery | 5 tests passed |
 | Day 23 Load-Aware Scheduling | 9 tests passed |
 | Day 24 Stress Testing | 4 tests passed |
@@ -615,10 +704,14 @@ python -m pytest day29_wk5/ -v
 | Day 25 Timeout Management | 6 tests passed |
 | Day 26 Network Stress Testing | 9 tests passed |
 | Day 26 Network Requests | 1,000/1,000 successful |
-| Day 27 Claim Safety | Included in combined regression verification |
-| Day 28 Node Recovery | Dedicated recovery tests implemented |
+| Day 27 Claim Safety | 5 dedicated tests |
+| Day 28 Node Recovery | 5 dedicated tests |
 | Day 29 Duplicate Prevention | 6 tests passed |
-| Full Project Regression | Passed after Day 29 integration |
+| Day 30 Persistent Idempotency | 3 tests passed |
+| Day 29 + Day 30 Combined | 9 tests passed |
+| Full Project Regression | 141 tests passed |
+
+**Full project regression result: 141/141 tests passed.**
 
 *Individual milestone results are reported separately from the complete project regression suite.*
 
@@ -702,7 +795,8 @@ python -m pytest -v
 - [x] Dedicated node failure recovery component
 - [x] Idempotency-based duplicate submission protection
 - [x] Concurrent duplicate submission tests
-- [ ] Persistent duplicate request cache across node restarts
+- [x] Persistent duplicate request cache across node restarts
+- [x] JSONL journal recovery and corrupted-entry handling
 - [ ] Real multi-machine network stress testing
 - [ ] Larger-scale cluster benchmarking
 - [ ] Expanded end-to-end network failure testing
@@ -717,9 +811,11 @@ python -m pytest -v
 | Language | Python |
 | Architecture | Decentralized Peer-to-Peer |
 | Development Branch | Navya |
-| Latest Milestone | Day 29 |
+| Latest Milestone | Day 30 |
 | Day 29 Tests | 6 passed |
-| Full Regression | Passed after Day 29 integration |
+| Day 30 Tests | 3 passed |
+| Combined Day 29 + Day 30 Tests | 9 passed |
+| Full Project Regression | 141 passed |
 | Repository | [Moulya-k-m/MeshWeaver](https://github.com/Moulya-k-m/MeshWeaver) |
 
 ---
@@ -728,12 +824,12 @@ python -m pytest -v
 
 ### 🕸️ MeshWeaver
 
-**Decentralized Communication · Reliable Routing · Intelligent Scheduling · Fault Tolerance · Duplicate Submission Protection**
+**Decentralized Communication · Reliable Routing · Intelligent Scheduling · Fault Tolerance · Persistent Idempotency**
 
 *Building a more resilient approach to distributed task processing.*
 
 Developed as part of the Infotact Solutions internship project.
 
-**Week 5 · Day 29 Reached**
+**Week 5 · Day 30 Reached**
 
 </div>
