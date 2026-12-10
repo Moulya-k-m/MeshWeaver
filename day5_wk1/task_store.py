@@ -266,6 +266,7 @@ class TaskStore:
                 task.assigned_to = None
                 task.started_at = None
                 task.updated = time.time()
+                task.claim_id = None
 
                 if task.retries >= task.max_retries:
                     task.status = "FAILED"
@@ -318,6 +319,7 @@ class TaskStore:
                 task.assigned_to = None
                 task.started_at = None
                 task.updated = current_time
+                task.claim_id = None
 
                 if task.retries >= task.max_retries:
                     task.status = "FAILED"

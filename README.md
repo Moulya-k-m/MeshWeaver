@@ -28,6 +28,9 @@ By considering node reliability, available resources, execution performance, and
 - Improve task claim identification and safety.
 - Prevent duplicate task submissions using idempotency keys.
 - Persist idempotency results across node restarts.
+- Simulate worker crashes and execution timeouts.
+- Invalidate stale task claims during recovery.
+- Track failure events and task-state summaries.
 - Validate task processing through automated and network stress tests.
 
 ## 🏗️ System Architecture
@@ -82,6 +85,9 @@ flowchart TD
 12. **Duplicate Submission Protection:** Repeated requests carrying the same idempotency key reuse the cached acceptance response.
 13. **Persistent Cache Recovery:** Previously accepted responses are restored from a JSONL journal after a node restart.
 14. **Stress Testing:** Concurrent workers and real TCP connections validate task processing and network communication.
+15. **Worker Failure Simulation:** Simulated worker crashes trigger recovery of unfinished tasks assigned to the failed worker.
+16. **Stale Claim Invalidation:** Recovered tasks have their previous claim identifiers cleared before reassignment.
+17. **Failure Reporting:** Failure events and current task-state counts can be summarized for inspection.
 
 ## ✨ Key Features
 
@@ -109,6 +115,10 @@ flowchart TD
 | Duplicate Submission Protection | Idempotency-based caching of successful task acceptance responses |
 | Concurrent Duplicate Handling | Asynchronous locking to prevent repeated submissions with the same key |
 | Persistent Idempotency Cache | JSONL-based storage and restoration of accepted responses across node restarts |
+| Worker Failure Simulation | Simulates worker crashes and invokes existing node recovery logic |
+| Timeout Failure Simulation | Simulates execution timeouts using existing TaskStore timeout recovery |
+| Stale Claim Invalidation | Clears old claim identifiers when running tasks are recovered |
+| Failure Reporting | Tracks failure events and summarizes task states |
 
 ## 🧠 Intelligent Scheduling
 
@@ -513,6 +523,68 @@ The persistent cache implementation extends the existing Day 29 `DuplicateExecut
 
 *Note: Persistent idempotency caching improves duplicate submission handling across restarts. It does not by itself guarantee exactly-once task execution across all distributed failures.*
 
+## 🚨 Day 31 – Worker Failure Simulation and Recovery
+
+Day 31 adds a dedicated worker failure simulation component that brings together the existing node recovery and task timeout mechanisms. It validates how unfinished work is handled when a worker crashes or a task exceeds its execution timeout.
+
+### Key Implementations
+
+- **Worker Crash Simulation:** Simulates a worker becoming unavailable and invokes the existing `NodeFailureRecovery` component.
+- **Unfinished Task Recovery:** Requeues eligible RUNNING tasks assigned to the failed worker.
+- **Execution Timeout Simulation:** Uses the existing `TaskStore.requeue_timed_out()` behavior with the configured timeout.
+- **Worker Reassignment:** Allows another worker to claim a recovered task.
+- **Stale Claim Invalidation:** Clears the previous `claim_id` when a task is recovered after a worker crash or execution timeout.
+- **Retry-Limit Enforcement:** Tasks that have exhausted their retry allowance are marked FAILED.
+- **Failure History:** Records simulated failure events and their recovery outcomes.
+- **Task-State Reporting:** Reports total tasks and counts by PENDING, RUNNING, COMPLETED, and FAILED states.
+
+### Recovery Workflow
+
+1. A worker claims a task and receives a unique claim identifier.
+2. A worker crash or execution timeout is simulated.
+3. The existing recovery mechanism identifies eligible unfinished tasks.
+4. The task's previous worker assignment, start time, and claim identifier are cleared.
+5. If retries remain, the task returns to PENDING and can be claimed by another worker.
+6. If the retry limit is exhausted, the task is marked FAILED.
+7. The simulator records the failure event and makes a task-state report available.
+
+### Day 31 Implementation Files
+
+```text
+day31_wk5/
+├── __init__.py
+├── worker_failure_simulator.py
+├── test_worker_failure_simulator.py
+└── README.md
+```
+
+The simulator reuses the existing Day 25 `TaskTimeoutManager` and Day 28 `NodeFailureRecovery` components rather than duplicating their recovery logic. It also uses Day 27 `ClaimSafety` behavior in validation of stale-worker completion attempts.
+
+### Day 31 Test Coverage
+
+| Test Case | Result |
+|---|---|
+| Worker crash recovers unfinished tasks | PASS |
+| Recovered task is reassigned to another worker | PASS |
+| Old worker cannot complete a recovered task | PASS |
+| Repeated crash does not duplicate pending task entries | PASS |
+| Execution timeout recovers an eligible task | PASS |
+| Retry limit marks a crashed-worker task FAILED | PASS |
+| Failure report tracks task states | PASS |
+| Invalid worker ID is rejected | PASS |
+
+**Day 31 test result: 8/8 tests passed.**
+
+### Day 31 Full Regression
+
+The complete project test suite passed after the Day 31 changes:
+
+```text
+155 passed in 25.23s
+```
+
+*Note: Worker failure simulation validates recovery and reassignment behavior using the existing TaskStore and recovery components. It does not by itself guarantee exactly-once task execution when a worker crashes during an external side effect.*
+
 ## 🛠️ Technology Stack
 
 | Technology | Usage |
@@ -539,7 +611,7 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 | Week 2 | Peer discovery, routing, and resource coordination | Completed |
 | Week 3 | Routing reliability, analytics, and adaptive scheduling | Completed |
 | Week 4 | Scheduler integration, distributed execution, recovery, and timeout management | Completed through Day 25 |
-| Week 5 | Network testing, claim safety, node recovery, duplicate prevention, and persistent idempotency | Day 30 reached |
+| Week 5 | Network testing, claim safety, node recovery, duplicate prevention, persistent idempotency, and worker failure simulation | Day 31 reached |
 
 ### Week 1 – Core Communication and Node Foundations
 
@@ -657,6 +729,16 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 - Added three automated tests for persistent cache behavior.
 - Verified all nine Day 29 and Day 30 tests together.
 
+**Day 31 – Worker Failure Simulation and Recovery**
+
+- Added a worker failure simulator that reuses the existing node recovery component.
+- Simulated worker crashes and recovery of unfinished tasks.
+- Added execution-timeout simulation using the existing TaskStore timeout recovery.
+- Cleared stale claim identifiers when tasks are recovered.
+- Validated reassignment to another worker and rejection of stale completion attempts.
+- Added retry-limit, repeated-crash, invalid-worker, and failure-report tests.
+- Added eight dedicated Day 31 tests; all eight passed.
+
 ## 🧪 Testing and Validation
 
 MeshWeaver uses `pytest` for automated testing and validation of its components.
@@ -682,6 +764,7 @@ python -m pytest day27_wk5/ -v
 python -m pytest day28_wk5/ -v
 python -m pytest day29_wk5/ -v
 python -m pytest day30_wk5/ -v
+python -m pytest day31_wk5/ -v
 ```
 
 ### Day 29 and Day 30 Combined Testing
@@ -709,9 +792,10 @@ python -m pytest day29_wk5/ day30_wk5/ -v
 | Day 29 Duplicate Prevention | 6 tests passed |
 | Day 30 Persistent Idempotency | 3 tests passed |
 | Day 29 + Day 30 Combined | 9 tests passed |
-| Full Project Regression | 141 tests passed |
+| Day 31 Worker Failure Simulation | 8 tests passed |
+| Full Project Regression after Day 31 | 155 tests passed |
 
-**Full project regression result: 141/141 tests passed.**
+**Full project regression result after Day 31: 155/155 tests passed (25.23 seconds).**
 
 *Individual milestone results are reported separately from the complete project regression suite.*
 
@@ -797,6 +881,10 @@ python -m pytest -v
 - [x] Concurrent duplicate submission tests
 - [x] Persistent duplicate request cache across node restarts
 - [x] JSONL journal recovery and corrupted-entry handling
+- [x] Worker crash simulation and unfinished task recovery
+- [x] Execution timeout failure simulation
+- [x] Stale claim invalidation during task recovery
+- [x] Failure history and task-state reporting
 - [ ] Real multi-machine network stress testing
 - [ ] Larger-scale cluster benchmarking
 - [ ] Expanded end-to-end network failure testing
@@ -811,11 +899,12 @@ python -m pytest -v
 | Language | Python |
 | Architecture | Decentralized Peer-to-Peer |
 | Development Branch | Navya |
-| Latest Milestone | Day 30 |
+| Latest Milestone | Day 31 |
 | Day 29 Tests | 6 passed |
 | Day 30 Tests | 3 passed |
+| Day 31 Tests | 8 passed |
 | Combined Day 29 + Day 30 Tests | 9 passed |
-| Full Project Regression | 141 passed |
+| Full Project Regression | 155 passed |
 | Repository | [Moulya-k-m/MeshWeaver](https://github.com/Moulya-k-m/MeshWeaver) |
 
 ---
@@ -830,6 +919,6 @@ python -m pytest -v
 
 Developed as part of the Infotact Solutions internship project.
 
-**Week 5 · Day 30 Reached**
+**Week 5 · Day 31 Reached**
 
 </div>
