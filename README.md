@@ -10,9 +10,11 @@
 
 **MeshWeaver** is a decentralized peer-to-peer asynchronous task broker developed using Python. It enables multiple independent nodes to discover one another, exchange resource information, distribute tasks, and execute workloads without relying on centralized message brokers such as Redis or RabbitMQ.
 
-The project focuses on building a fault-aware distributed system that combines peer discovery, Kademlia-style routing, resource monitoring, intelligent scheduling, remote execution, execution tracking, and failure recovery.
+The project focuses on building a fault-aware distributed system that combines peer discovery, Kademlia-style routing, resource monitoring, intelligent scheduling, remote execution, execution tracking, authentication, and failure recovery.
 
 By considering node reliability, available resources, execution performance, and current workload information, MeshWeaver aims to make intelligent task distribution decisions across participating nodes.
+
+The system also incorporates persistent task tracking, duplicate submission protection, worker failure simulation, and network message replay protection to improve reliability and security.
 
 ## 🎯 Key Objectives
 
@@ -31,6 +33,8 @@ By considering node reliability, available resources, execution performance, and
 - Simulate worker crashes and execution timeouts.
 - Invalidate stale task claims during recovery.
 - Track failure events and task-state summaries.
+- Authenticate network messages using HMAC-SHA256.
+- Prevent replayed TCP requests using unique message identifiers.
 - Validate task processing through automated and network stress tests.
 
 ## 🏗️ System Architecture
@@ -54,19 +58,24 @@ flowchart TD
     L --> M[Task Analytics]
     L --> N[Node Reliability]
     N --> F
+
     O[Failure Detection] --> P[Task Recovery]
     P --> Q[Task Reassignment]
     Q --> G
+
     J --> R[Timeout Detection]
     R --> S[Retry Management]
     S --> T[Task Requeueing]
     T --> G
-    G --> U[Task Claim Identification]
-    U --> V[Claim Safety]
-    W[Task Submission] --> X[Duplicate Execution Guard]
-    X --> G
-    X --> Y[Persistent Idempotency Journal]
-    Y --> X
+
+    U[Task Submission] --> V[Duplicate Execution Guard]
+    V --> G
+    V --> W[Persistent Idempotency Journal]
+    W --> V
+
+    X[Network Message] --> Y[HMAC Authentication]
+    Y --> Z[Replay Protection]
+    Z --> G
 ```
 
 ### How It Works
@@ -84,10 +93,10 @@ flowchart TD
 11. **Claim Safety:** Unique claim identifiers distinguish individual task claims.
 12. **Duplicate Submission Protection:** Repeated requests carrying the same idempotency key reuse the cached acceptance response.
 13. **Persistent Cache Recovery:** Previously accepted responses are restored from a JSONL journal after a node restart.
-14. **Stress Testing:** Concurrent workers and real TCP connections validate task processing and network communication.
-15. **Worker Failure Simulation:** Simulated worker crashes trigger recovery of unfinished tasks assigned to the failed worker.
-16. **Stale Claim Invalidation:** Recovered tasks have their previous claim identifiers cleared before reassignment.
-17. **Failure Reporting:** Failure events and current task-state counts can be summarized for inspection.
+14. **Worker Failure Simulation:** Simulated worker crashes trigger recovery of unfinished tasks.
+15. **Security:** Signed messages are authenticated using HMAC-SHA256 and unique message identifiers.
+16. **Replay Protection:** Previously received TCP message IDs are rejected before request execution.
+17. **Stress Testing:** Concurrent workers and real TCP connections validate task processing and network communication.
 
 ## ✨ Key Features
 
@@ -98,7 +107,8 @@ flowchart TD
 | Kademlia-Style Routing | Node identification, routing tables, and FIND_NODE lookup |
 | Resource Monitoring | CPU, RAM, and active-task monitoring |
 | Resource Gossip | Asynchronous exchange of resource information |
-| Secure Resource Reports | HMAC-SHA256-based message authentication |
+| HMAC Authentication | SHA-256-based network message authentication |
+| Replay Protection | Rejects previously received signed TCP messages |
 | Failure Detection | Identification and cleanup of unavailable peers |
 | Reliability-Aware Scheduling | Node selection using historical reliability and resource information |
 | Load-Aware Scheduling | Workload-based adjustment of scheduling scores |
@@ -115,8 +125,7 @@ flowchart TD
 | Duplicate Submission Protection | Idempotency-based caching of successful task acceptance responses |
 | Concurrent Duplicate Handling | Asynchronous locking to prevent repeated submissions with the same key |
 | Persistent Idempotency Cache | JSONL-based storage and restoration of accepted responses across node restarts |
-| Worker Failure Simulation | Simulates worker crashes and invokes existing node recovery logic |
-| Timeout Failure Simulation | Simulates execution timeouts using existing TaskStore timeout recovery |
+| Worker Failure Simulation | Simulates worker crashes and invokes existing recovery logic |
 | Stale Claim Invalidation | Clears old claim identifiers when running tasks are recovered |
 | Failure Reporting | Tracks failure events and summarizes task states |
 
@@ -170,6 +179,7 @@ The system includes mechanisms to handle node failures and reduce the impact of 
 - Introduces unique identifiers for task claims.
 - Supports claim-related safety checks.
 - Restores previously cached task acceptance responses after node restarts.
+- Simulates worker crashes and validates recovery behavior.
 
 These mechanisms help improve task continuity in a distributed environment.
 
@@ -200,13 +210,6 @@ The stress-testing module uses the existing MeshWeaver `TaskStore` and processes
 | Execution time | 0.1125 seconds |
 | Throughput | 1,777.32 tasks/second |
 
-### Day 24 Test Coverage
-
-- High-volume task completion.
-- Task distribution across multiple workers.
-- Failed-node task reassignment.
-- Prevention of recovery for completed tasks.
-
 **Day 24 test result: 4/4 tests passed.**
 
 *Note: This is an in-process concurrent-worker stress test using TaskStore. It is not a multi-machine network benchmark.*
@@ -232,17 +235,6 @@ Day 25 introduces timeout handling for distributed task execution, preventing ta
 4. The task is requeued if another attempt is permitted.
 5. Another worker can claim the requeued task.
 6. The maximum retry limit prevents endless retries.
-
-### Day 25 Test Coverage
-
-| Test Case | Result |
-|---|---|
-| Timed-out task is requeued | PASS |
-| Non-timed-out task is not requeued | PASS |
-| Another worker can claim a timed-out task | PASS |
-| Maximum retry limit is respected | PASS |
-| Completed task is not requeued | PASS |
-| Invalid timeout is rejected | PASS |
 
 **Day 25 test result: 6/6 tests passed.**
 
@@ -289,17 +281,9 @@ The `NetworkStressTest` module:
 | Total duration | 0.633 seconds |
 | Throughput | 1,580.67 requests/second |
 
-### Day 26 Test Coverage
-
-- Successful authenticated network connections.
-- Multiple request volumes.
-- Unavailable-node failure handling.
-- Invalid configuration validation.
-- Repeated-run metric reset.
-
 **Day 26 test result: 9/9 tests passed.**
 
-*Note: These results represent authenticated TCP HELLO/HELLO_ACK request-response throughput across ten local node processes. They do not represent remote multi-machine task-execution throughput or a cross-network benchmark.*
+*Note: These results represent authenticated TCP HELLO/HELLO_ACK request-response throughput across ten local node processes. They do not represent remote multi-machine task-execution throughput.*
 
 ### Run the Network Stress Test
 
@@ -313,8 +297,6 @@ python day26_wk5/run_network_stress.py
 
 Day 27 introduces task claim identification and claim-related safety improvements to the asynchronous task-processing system.
 
-In a distributed task broker, workers claim pending tasks before executing them. Tracking individual claims provides a way to distinguish separate claim attempts and improves task ownership management.
-
 ### Key Implementations
 
 - **Unique Claim Identification:** Introduces a `claim_id` field in the Task model.
@@ -323,8 +305,6 @@ In a distributed task broker, workers claim pending tasks before executing them.
 - **Claim Validation:** Validates task ownership and claim identity during completion and failure operations.
 - **Lifecycle Management:** Clears claim information when a task reaches a terminal state.
 - **Automated Validation:** Includes dedicated tests for claim safety.
-
-### Claim Identification
 
 When a worker claims a pending task, a UUID is generated:
 
@@ -339,8 +319,6 @@ The claim safety mechanism checks that:
 - The worker matches the assigned worker.
 - The supplied claim ID matches the active claim.
 
-This helps reject stale or invalid completion attempts.
-
 ### Day 27 Implementation Files
 
 ```text
@@ -351,21 +329,11 @@ day27_wk5/
 └── README.md
 ```
 
-### Testing
-
-Run the Day 27 test suite:
-
-```powershell
-python -m pytest day27_wk5/ -v
-```
-
 **Day 27 test coverage:** Five dedicated claim safety tests.
 
 ## ♻️ Day 28 – Node Failure Recovery
 
 Day 28 introduces a dedicated node failure recovery component to improve task continuity when a peer node becomes unavailable.
-
-The recovery mechanism works with the existing TaskStore and requeues eligible unfinished tasks assigned to a failed node.
 
 ### Key Implementations
 
@@ -394,8 +362,6 @@ day28_wk5/
 ├── test_node_recovery.py
 └── README.md
 ```
-
-**Day 28 outcome:** Added a dedicated node failure recovery component with automated recovery tests.
 
 ## 🔁 Day 29 – Duplicate Execution Prevention
 
@@ -434,17 +400,6 @@ day29_wk5/
 └── README.md
 ```
 
-### Day 29 Test Coverage
-
-| Test Case | Result |
-|---|---|
-| Duplicate submission returns the same task | PASS |
-| Concurrent duplicate submissions execute once | PASS |
-| Different idempotency keys create independent tasks | PASS |
-| Rejected submission can be retried | PASS |
-| Empty idempotency key is rejected | PASS |
-| Failed submission is not cached | PASS |
-
 **Day 29 test result: 6/6 tests passed.**
 
 ## 💾 Day 30 – Persistent Idempotency Cache
@@ -480,16 +435,10 @@ Day 30 addresses this limitation using a JSON Lines (JSONL) journal to store acc
 
 ### Journal Storage
 
-Each accepted response is stored as a JSONL record containing:
-
-- Operation type (`cache`).
-- Idempotency key.
-- Original task acceptance response.
-
 The node uses a separate journal file for duplicate request persistence:
 
 ```text
-data/node_{tcp_port}_duplicate_requests.jsonl
+data/node_<tcp_port>_duplicate_requests.jsonl
 ```
 
 ### Day 30 Implementation Files
@@ -501,31 +450,15 @@ day30_wk5/
 └── test_persistent_cache.py
 ```
 
-The persistent cache implementation extends the existing Day 29 `DuplicateExecutionGuard` and integrates with the node initialization in `day5_wk1/node.py`.
-
-### Day 30 Test Coverage
-
-| Test Case | Description | Result |
-|---|---|---|
-| Cache survives restart | Verifies previously accepted responses are restored after creating a new guard instance | PASS |
-| Corrupted journal entries are ignored | Verifies malformed JSONL entries do not prevent cache restoration | PASS |
-| Rejected responses are not persisted | Verifies unsuccessful responses are not restored from the journal | PASS |
-
 **Day 30 test result: 3/3 tests passed.**
-
-### Day 30 Outcome
-
-- Duplicate submission protection now survives node restarts.
-- Previously accepted responses are restored from persistent storage.
-- Corrupted journal entries are skipped during loading.
-- Rejected responses are not stored in the persistent cache.
-- Existing Day 29 duplicate submission protection is retained.
 
 *Note: Persistent idempotency caching improves duplicate submission handling across restarts. It does not by itself guarantee exactly-once task execution across all distributed failures.*
 
 ## 🚨 Day 31 – Worker Failure Simulation and Recovery
 
-Day 31 adds a dedicated worker failure simulation component that brings together the existing node recovery and task timeout mechanisms. It validates how unfinished work is handled when a worker crashes or a task exceeds its execution timeout.
+Day 31 adds a dedicated worker failure simulation component that brings together the existing node recovery and task timeout mechanisms.
+
+It validates how unfinished work is handled when a worker crashes or a task exceeds its execution timeout.
 
 ### Key Implementations
 
@@ -558,32 +491,122 @@ day31_wk5/
 └── README.md
 ```
 
-The simulator reuses the existing Day 25 `TaskTimeoutManager` and Day 28 `NodeFailureRecovery` components rather than duplicating their recovery logic. It also uses Day 27 `ClaimSafety` behavior in validation of stale-worker completion attempts.
-
-### Day 31 Test Coverage
-
-| Test Case | Result |
-|---|---|
-| Worker crash recovers unfinished tasks | PASS |
-| Recovered task is reassigned to another worker | PASS |
-| Old worker cannot complete a recovered task | PASS |
-| Repeated crash does not duplicate pending task entries | PASS |
-| Execution timeout recovers an eligible task | PASS |
-| Retry limit marks a crashed-worker task FAILED | PASS |
-| Failure report tracks task states | PASS |
-| Invalid worker ID is rejected | PASS |
+The simulator reuses the existing Day 25 `TaskTimeoutManager` and Day 28 `NodeFailureRecovery` components rather than duplicating their recovery logic.
 
 **Day 31 test result: 8/8 tests passed.**
 
-### Day 31 Full Regression
+## 🔐 Day 32 – Network Message Replay Protection
 
-The complete project test suite passed after the Day 31 changes:
+Day 32 introduces network message replay protection to strengthen the security of MeshWeaver's authenticated communication.
+
+Although HMAC authentication verifies message integrity and authenticity, an attacker could potentially resend a previously captured, correctly signed message within its timestamp-validity window.
+
+Day 32 addresses this limitation by assigning a unique message identifier to every signed transmission and tracking previously received identifiers.
+
+### Key Implementations
+
+**1. Unique Message Identification**
+
+- Introduced UUID-based message identifiers in the existing signing mechanism.
+- Every signed transmission receives a fresh `message_id`.
+- Message identifiers are included in the HMAC calculation.
+- Existing timestamp generation is retained.
+
+**2. Message Verification**
+
+- Validates the presence and format of the message identifier.
+- Verifies the HMAC-SHA256 signature.
+- Retains constant-time signature comparison using `hmac.compare_digest()`.
+- Retains the existing 10-second message freshness window.
+- Rejects messages with missing or invalid message identifiers.
+
+**3. Replay Protection**
+
+Introduced a dedicated `ReplayProtection` component.
+
+- Maintains an in-memory collection of previously received message IDs.
+- Rejects duplicate message identifiers.
+- Uses a configurable expiration period.
+- Removes expired identifiers through cleanup.
+- Limits the cache to 10,000 entries.
+- Uses thread-safe access to protect the replay cache.
+- Rejects new identifiers when the cache reaches its configured capacity.
+
+**4. Node Integration**
+
+- Integrated replay protection into the existing `Node` class.
+- Initializes a replay protection instance for each node.
+- Checks incoming TCP messages after HMAC verification.
+- Rejects previously registered message IDs before calling `handle_request()`.
+- Preserves the existing Day 29 duplicate execution guard.
+
+### Replay Protection Workflow
+
+1. A node receives an incoming TCP message.
+2. The message is verified using the existing HMAC authentication mechanism.
+3. The message identifier is extracted.
+4. The replay protection component checks whether the identifier has already been received.
+5. If the identifier is new, it is registered and the request proceeds.
+6. If the identifier already exists, the message is rejected.
+7. The request handler is not executed for a replayed message.
+8. Expired identifiers are removed from the cache.
+
+### Day 32 Implementation Files
 
 ```text
-155 passed in 25.23s
+day32_wk6/
+├── __init__.py
+├── replay_protection.py
+├── test_replay_protection.py
+├── test_replay_integration.py
+└── README.md
 ```
 
-*Note: Worker failure simulation validates recovery and reassignment behavior using the existing TaskStore and recovery components. It does not by itself guarantee exactly-once task execution when a worker crashes during an external side effect.*
+The existing security and node modules are also updated:
+
+```text
+day5_wk1/
+├── node.py
+└── security.py
+```
+
+### Testing and Validation
+
+The Day 32 unit tests validate:
+
+- Acceptance of new message identifiers.
+- Rejection of duplicate message identifiers.
+- Acceptance of different message identifiers.
+- Expiration of previously registered identifiers.
+- Cleanup of expired entries.
+- Rejection of invalid message identifiers.
+- Maximum cache capacity enforcement.
+- Concurrent access protection.
+
+The TCP integration test verifies that:
+
+- The first authenticated PING message is accepted.
+- The same signed message is rejected when sent again.
+- The request handler executes only once.
+
+| Test Category | Result |
+|---|---:|
+| Replay protection unit tests | 13 passed |
+| TCP replay integration tests | 1 passed |
+| Total Day 32 tests | 14 passed |
+
+### Day 32 Outcome
+
+- Added unique UUID-based identifiers to signed messages.
+- Strengthened authenticated message verification.
+- Implemented an in-memory replay detection cache.
+- Integrated replay rejection into incoming TCP request handling.
+- Preserved existing task-level idempotency protection.
+- Verified duplicate network message rejection through a real TCP integration test.
+
+**Day 32 full project regression: 169/169 tests passed.**
+
+*Security scope: The implemented replay cache protects incoming TCP requests handled by Node. The cache is in-memory and does not persist replay identifiers across node restarts. This implementation does not claim comprehensive replay protection for every UDP or other communication path.*
 
 ## 🛠️ Technology Stack
 
@@ -596,22 +619,80 @@ The complete project test suite passed after the Day 31 changes:
 | cloudpickle | Function serialization |
 | HMAC-SHA256 | Message authentication |
 | SHA-1 | Node identifiers |
-| UUID | Unique task and claim identifiers |
+| UUID | Unique task, claim, request, and message identifiers |
 | JSONL | Persistent logs, execution history, and idempotency journal |
+| threading | Thread-safe replay cache access |
 | pytest | Testing and validation |
 | Git & GitHub | Version control |
 
+## 📁 Project Structure
+
+The project is organized into development-day folders, with shared core functionality maintained in the original modules.
+
+```text
+MeshWeaver/
+│
+├── day5_wk1/
+│   ├── node.py
+│   ├── security.py
+│   ├── framing.py
+│   ├── peer_table.py
+│   ├── scheduler.py
+│   ├── task_store.py
+│   ├── worker.py
+│   └── ...
+│
+├── day10_wk2/
+├── day11_wk2/
+├── day14_wk2/
+│
+├── day15_wk3/
+├── day16_wk3/
+├── day17_wk3/
+├── day18_wk3/
+├── day19_wk3/
+│
+├── day20_wk4/
+├── day21_wk4/
+├── day22_wk4/
+├── day23_wk4/
+├── day24_wk4/
+├── day25_wk4/
+│
+├── day26_wk5/
+├── day27_wk5/
+├── day28_wk5/
+├── day29_wk5/
+├── day30_wk5/
+├── day31_wk5/
+│
+├── day32_wk6/
+│   ├── __init__.py
+│   ├── replay_protection.py
+│   ├── test_replay_protection.py
+│   ├── test_replay_integration.py
+│   └── README.md
+│
+├── data/
+├── audit_logs/
+├── requirements.txt
+└── README.md
+```
+
+*The structure above highlights the principal development modules and shared project directories; individual folders may contain additional implementation and testing files.*
+
 ## 📅 Development Progress
 
-MeshWeaver was developed incrementally across five development weeks, with each milestone introducing and validating additional distributed-system capabilities.
+MeshWeaver was developed incrementally across six development phases, with each milestone introducing and validating additional distributed-system capabilities.
 
 | Development Phase | Focus | Status |
 |---|---|---|
 | Week 1 | Communication and core node foundations | Completed |
 | Week 2 | Peer discovery, routing, and resource coordination | Completed |
 | Week 3 | Routing reliability, analytics, and adaptive scheduling | Completed |
-| Week 4 | Scheduler integration, distributed execution, recovery, and timeout management | Completed through Day 25 |
-| Week 5 | Network testing, claim safety, node recovery, duplicate prevention, persistent idempotency, and worker failure simulation | Day 31 reached |
+| Week 4 | Scheduler integration, distributed execution, recovery, and timeout management | Completed |
+| Week 5 | Network testing, claim safety, node recovery, duplicate prevention, and worker failure simulation | Completed through Day 31 |
+| Week 6 | Network message replay protection | Day 32 completed |
 
 ### Week 1 – Core Communication and Node Foundations
 
@@ -631,6 +712,7 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 - Implemented FIND_NODE and iterative lookup.
 - Added resource monitoring and asynchronous resource gossip.
 - Validated discovery and failure cleanup through a three-node cluster.
+- Conducted a ten-node connectivity audit.
 
 ### Week 3 – Reliability and Intelligent Scheduling
 
@@ -727,7 +809,6 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 - Added handling for corrupted journal entries.
 - Ensured rejected responses are not persisted.
 - Added three automated tests for persistent cache behavior.
-- Verified all nine Day 29 and Day 30 tests together.
 
 **Day 31 – Worker Failure Simulation and Recovery**
 
@@ -738,6 +819,19 @@ MeshWeaver was developed incrementally across five development weeks, with each 
 - Validated reassignment to another worker and rejection of stale completion attempts.
 - Added retry-limit, repeated-crash, invalid-worker, and failure-report tests.
 - Added eight dedicated Day 31 tests; all eight passed.
+
+### Week 6 – Network Security and Replay Protection
+
+**Day 32 – Network Message Replay Protection**
+
+- Added UUID-based message identifiers to signed network messages.
+- Extended HMAC verification to validate message identifiers.
+- Implemented an in-memory replay detection cache.
+- Added duplicate message rejection and expiration handling.
+- Integrated replay protection into incoming TCP request processing.
+- Preserved the existing Day 29 duplicate execution guard.
+- Added 13 unit tests and one TCP integration test.
+- Achieved 169 passing tests in the complete project regression suite.
 
 ## 🧪 Testing and Validation
 
@@ -765,6 +859,7 @@ python -m pytest day28_wk5/ -v
 python -m pytest day29_wk5/ -v
 python -m pytest day30_wk5/ -v
 python -m pytest day31_wk5/ -v
+python -m pytest day32_wk6/ -v
 ```
 
 ### Day 29 and Day 30 Combined Testing
@@ -774,6 +869,15 @@ python -m pytest day29_wk5/ day30_wk5/ -v
 ```
 
 **Combined result: 9/9 tests passed.**
+
+### Day 32 Testing
+
+```powershell
+python -m pytest day32_wk6/test_replay_protection.py -v
+python -m pytest day32_wk6/test_replay_integration.py -v
+```
+
+**Day 32 result: 14/14 tests passed.**
 
 ### Verified Milestone Results
 
@@ -793,9 +897,11 @@ python -m pytest day29_wk5/ day30_wk5/ -v
 | Day 30 Persistent Idempotency | 3 tests passed |
 | Day 29 + Day 30 Combined | 9 tests passed |
 | Day 31 Worker Failure Simulation | 8 tests passed |
+| Day 32 Replay Protection | 14 tests passed |
 | Full Project Regression after Day 31 | 155 tests passed |
+| Full Project Regression after Day 32 | **169 tests passed** |
 
-**Full project regression result after Day 31: 155/155 tests passed (25.23 seconds).**
+**Latest full project regression: 169/169 tests passed (20.69 seconds).**
 
 *Individual milestone results are reported separately from the complete project regression suite.*
 
@@ -885,9 +991,15 @@ python -m pytest -v
 - [x] Execution timeout failure simulation
 - [x] Stale claim invalidation during task recovery
 - [x] Failure history and task-state reporting
+- [x] Unique authenticated network message identifiers
+- [x] TCP network message replay protection
+- [x] Replay cache expiration and capacity management
+- [x] Replay protection unit and integration testing
 - [ ] Real multi-machine network stress testing
 - [ ] Larger-scale cluster benchmarking
 - [ ] Expanded end-to-end network failure testing
+- [ ] Persistent replay detection across node restarts
+- [ ] Expanded replay protection for other communication paths
 
 ## 👩‍💻 Project Information
 
@@ -899,12 +1011,10 @@ python -m pytest -v
 | Language | Python |
 | Architecture | Decentralized Peer-to-Peer |
 | Development Branch | Navya |
-| Latest Milestone | Day 31 |
-| Day 29 Tests | 6 passed |
-| Day 30 Tests | 3 passed |
+| Latest Milestone | Day 32 |
 | Day 31 Tests | 8 passed |
-| Combined Day 29 + Day 30 Tests | 9 passed |
-| Full Project Regression | 155 passed |
+| Day 32 Tests | 14 passed |
+| Full Project Regression | 169 passed |
 | Repository | [Moulya-k-m/MeshWeaver](https://github.com/Moulya-k-m/MeshWeaver) |
 
 ---
@@ -913,12 +1023,12 @@ python -m pytest -v
 
 ### 🕸️ MeshWeaver
 
-**Decentralized Communication · Reliable Routing · Intelligent Scheduling · Fault Tolerance · Persistent Idempotency**
+**Decentralized Communication · Reliable Routing · Intelligent Scheduling · Fault Tolerance · Persistent Idempotency · Replay Protection**
 
 *Building a more resilient approach to distributed task processing.*
 
 Developed as part of the Infotact Solutions internship project.
 
-**Week 5 · Day 31 Reached**
+**Week 6 · Day 32 Reached**
 
 </div>

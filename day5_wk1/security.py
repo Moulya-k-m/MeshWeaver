@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 import time
+import uuid
 
 MAX_AGE = 10.0
 
@@ -30,26 +31,37 @@ def _mac(msg: dict) -> str:
 
 
 def sign(msg: dict) -> dict:
-    """Sign a message, replacing any existing signature."""
+    """Sign a message with a unique message ID and timestamp."""
 
     out = dict(msg)
 
-    # Remove an old signature before generating a new one.
     out.pop("sig", None)
 
+    # Generate a fresh ID for every signed transmission.
+    out["message_id"] = uuid.uuid4().hex
     out["ts"] = time.time()
+
     out["sig"] = _mac(out)
 
     return out
 
 
 def verify(msg) -> bool:
-    """Verify message signature and timestamp."""
+    """Verify message signature, ID and timestamp."""
 
     if not isinstance(msg, dict):
         return False
 
     if "sig" not in msg or "ts" not in msg:
+        return False
+
+    message_id = msg.get("message_id")
+
+    if (
+        not isinstance(message_id, str)
+        or not message_id.strip()
+        or len(message_id) > 128
+    ):
         return False
 
     sig = msg["sig"]
@@ -78,4 +90,3 @@ def verify(msg) -> bool:
 
     except (TypeError, ValueError):
         return False
-

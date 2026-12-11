@@ -25,6 +25,7 @@ sys.path.insert(
 )
 
 from day29_wk5.duplicate_guard import DuplicateExecutionGuard
+from day32_wk6.replay_protection import ReplayProtection
 
 # Import the Week 3 routing logger.
 sys.path.insert(
@@ -73,6 +74,11 @@ class Node:
 
         self.duplicate_guard = DuplicateExecutionGuard(
          duplicate_journal_path
+        )
+        # Day 32: Network message replay protection.
+        self.replay_protection = ReplayProtection(
+        ttl=10.0,
+        max_entries=10000
         )
 
         # Week 3: Initialize routing decision logger.
@@ -469,6 +475,14 @@ class Node:
                         "Rejected message with invalid HMAC signature"
                     )
                     break
+                if not self.replay_protection.check_and_register(
+                    req.get("message_id")
+                    ):
+                         logging.warning(
+                        "Rejected replayed message: %s",
+                        req.get("message_id")
+                         )
+                         break
 
                 response = await self.handle_request(req)
 
