@@ -1,0 +1,2 @@
+{"timestamp": "2026-11-29T13:38:19.844258+00:00", "task_id": "7e0445cd", "node_id": "node-8001", "decision": "LOCAL", "reason": "No eligible peer with a fresh load report", "local_load_score": 33.120000000000005, "selected_peer": null, "peer_load_score": null}
+{"timestamp": "2026-11-29T13:39:45.886715+00:00", "task_id": "0a39fcd4", "node_id": "node-8001", "decision": "LOCAL", "reason": "No eligible peer with a fresh load report", "local_load_score": 31.32, "selected_peer": null, "peer_load_score": null}

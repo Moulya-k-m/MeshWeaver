@@ -91,3 +91,23 @@ def test_concurrent_duplicate_messages_are_rejected():
 
     assert results.count(True) == 1
     assert results.count(False) == 9
+
+def test_replay_detection_survives_restart(tmp_path):
+    journal = tmp_path / "replay.jsonl"
+
+    first = ReplayProtection(
+        ttl=10,
+        journal_path=journal
+    )
+
+    assert first.check_and_register("persistent-msg") is True
+
+    # Simulate restarting the node.
+    second = ReplayProtection(
+        ttl=10,
+        journal_path=journal
+    )
+
+    assert second.check_and_register("persistent-msg") is False
+    assert second.check_and_register("new-msg") is True
+

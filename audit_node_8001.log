@@ -1,0 +1,11 @@
+2026-11-24 20:45:59,733 INFO Node ac5ea943 started | TCP: 8001 | UDP: 50001|PID: 16244
+2026-11-24 20:45:59,733 INFO Total tasks restored: 0
+2026-11-24 20:45:59,733 INFO Resource gossip started for node ac5ea943
+2026-11-24 20:45:59,734 INFO Worker started on node ac5ea943
+2026-11-24 20:46:00,462 INFO Peer event: JOINED - c41b5140
+2026-11-24 20:46:00,731 INFO LOAD UPDATED | Node: c41b5140 | CPU: 0.0% | RAM: 0.0% | Tasks: 0
+2026-11-24 20:46:00,731 INFO Received resource report from peer c41b5140
+2026-11-24 20:46:00,739 INFO LOCAL LOAD SCORE: 46.17
+2026-11-24 20:46:00,740 INFO PEER LOAD SCORE: 0.00 | PEER: c41b5140
+2026-11-24 20:46:00,740 INFO Attempting to forward task 724506dd to peer c41b5140
+2026-11-24 20:46:00,746 INFO Task 724506dd successfully forwarded to peer c41b5140

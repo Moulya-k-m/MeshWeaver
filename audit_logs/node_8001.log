@@ -1,0 +1,512 @@
+2026-12-05 19:04:23,678 INFO [6d93980e] UDP discovery listening on 50001
+2026-12-05 19:04:23,679 INFO Node 6d93980e started | TCP: 8001 | UDP: 50001 | PID: 27524
+2026-12-05 19:04:23,679 INFO Total tasks currently in store: 2
+2026-12-05 19:04:23,680 INFO Resource gossip started for node 6d93980e
+2026-12-05 19:04:23,680 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:23,680 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:23,680 INFO Worker started on node 6d93980e
+2026-12-05 19:04:23,766 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:23,766 INFO [6d93980e] Discovered peer b177157b: JOINED
+2026-12-05 19:04:23,766 INFO Peer event: JOINED - b177157b
+2026-12-05 19:04:23,859 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:23,860 INFO [6d93980e] Discovered peer 8e9520e3: JOINED
+2026-12-05 19:04:23,860 INFO Peer event: JOINED - 8e9520e3
+2026-12-05 19:04:23,941 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:23,941 INFO [6d93980e] Discovered peer 2d1b4562: JOINED
+2026-12-05 19:04:23,941 INFO Peer event: JOINED - 2d1b4562
+2026-12-05 19:04:24,030 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:24,031 INFO [6d93980e] Discovered peer 6196ac83: JOINED
+2026-12-05 19:04:24,031 INFO Peer event: JOINED - 6196ac83
+2026-12-05 19:04:24,137 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:24,137 INFO [6d93980e] Discovered peer ca1f277f: JOINED
+2026-12-05 19:04:24,137 INFO Peer event: JOINED - ca1f277f
+2026-12-05 19:04:24,182 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:24,182 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:24,182 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:24,183 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:24,183 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:24,249 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:24,249 INFO [6d93980e] Discovered peer 0dbcae8a: JOINED
+2026-12-05 19:04:24,249 INFO Peer event: JOINED - 0dbcae8a
+2026-12-05 19:04:24,270 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:24,270 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:24,358 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:24,358 INFO [6d93980e] Discovered peer b1be60d3: JOINED
+2026-12-05 19:04:24,358 INFO Peer event: JOINED - b1be60d3
+2026-12-05 19:04:24,365 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:24,366 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:24,434 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:24,434 INFO [6d93980e] Discovered peer 7d15a113: JOINED
+2026-12-05 19:04:24,434 INFO Peer event: JOINED - 7d15a113
+2026-12-05 19:04:24,449 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:24,449 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:24,480 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:24,480 INFO [6d93980e] Discovered peer 2ecc049d: JOINED
+2026-12-05 19:04:24,480 INFO Peer event: JOINED - 2ecc049d
+2026-12-05 19:04:24,533 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:24,533 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:24,641 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:24,641 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:24,690 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:24,690 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:24,690 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:24,690 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:24,690 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:24,690 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:24,690 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:24,690 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:24,690 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:24,758 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:24,758 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:24,773 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:24,773 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:24,867 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:24,867 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:24,867 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:24,867 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:24,940 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:24,940 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:24,957 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:24,957 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:24,982 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:24,982 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:25,042 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:25,042 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:25,150 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:25,150 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:25,197 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:25,197 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:25,198 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:25,198 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:25,198 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:25,198 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:25,198 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:25,198 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:25,198 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:25,266 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:25,267 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:25,281 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:25,281 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:25,375 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:25,375 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:25,376 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:25,376 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:25,449 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:25,449 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:25,467 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:25,467 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:25,486 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:25,487 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:25,550 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:25,550 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:25,658 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:25,658 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:25,707 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:25,708 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:25,708 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:25,708 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:25,708 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:25,708 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:25,708 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:25,709 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:25,709 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:25,778 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:25,778 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:25,783 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:25,783 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:25,881 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:25,882 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:25,885 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:25,885 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:25,960 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:25,960 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:25,968 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:25,969 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:25,991 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:25,991 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:26,057 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:26,057 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:26,167 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:26,167 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:26,215 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:26,215 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:26,215 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:26,215 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:26,216 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:26,216 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:26,216 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:26,216 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:26,216 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:26,284 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:26,285 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:26,285 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:26,285 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:26,391 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:26,392 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:26,394 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:26,394 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:26,465 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:26,466 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:26,475 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:26,476 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:26,500 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:26,500 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:26,559 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:26,560 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:26,676 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:26,676 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:26,723 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:26,724 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:26,724 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:26,725 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:26,725 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:26,725 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:26,725 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:26,725 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:26,725 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:26,791 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:26,792 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:26,795 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:26,796 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:26,898 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:26,899 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:26,900 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:26,900 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:26,975 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:26,975 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:26,978 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:26,979 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:27,016 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:27,017 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:27,068 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:27,068 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:27,183 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:27,183 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:27,231 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:27,232 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:27,232 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:27,232 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:27,232 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:27,232 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:27,232 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:27,232 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:27,232 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:27,298 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:27,298 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:27,300 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:27,300 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:27,407 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:27,407 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:27,410 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:27,411 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:27,482 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:27,482 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:27,483 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:27,483 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:27,524 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:27,524 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:27,575 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:27,575 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:27,691 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:27,691 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:27,740 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:27,740 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:27,740 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:27,740 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:27,740 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:27,740 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:27,740 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:27,740 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:27,740 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:27,806 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:27,807 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:27,809 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:27,809 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:27,915 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:27,915 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:27,917 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:27,917 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:27,990 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:27,991 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:27,993 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:27,993 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:28,033 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:28,033 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:28,083 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:28,084 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:28,198 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:28,198 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:28,248 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:28,248 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:28,248 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:28,248 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:28,248 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:28,249 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:28,249 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:28,249 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:28,249 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:28,315 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:28,316 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:28,319 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:28,319 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:28,424 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:28,425 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:28,427 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:28,428 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:28,506 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:28,507 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:28,509 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:28,509 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:28,541 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:28,542 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:28,592 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:28,592 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:28,707 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:28,708 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:28,756 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:28,757 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:28,757 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:28,757 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:28,757 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:28,757 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:28,757 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:28,757 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:28,758 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:28,781 INFO LOAD UPDATED | Node: b177157b | CPU: 40.8% | RAM: 75.2% | Tasks: 0
+2026-12-05 19:04:28,781 INFO Received resource report from peer b177157b
+2026-12-05 19:04:28,824 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:28,824 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:28,827 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:28,827 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:28,875 INFO LOAD UPDATED | Node: 8e9520e3 | CPU: 40.3% | RAM: 75.1% | Tasks: 0
+2026-12-05 19:04:28,875 INFO Received resource report from peer 8e9520e3
+2026-12-05 19:04:28,932 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:28,933 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:28,934 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:28,935 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:28,957 INFO LOAD UPDATED | Node: 2d1b4562 | CPU: 40.1% | RAM: 75.1% | Tasks: 0
+2026-12-05 19:04:28,957 INFO Received resource report from peer 2d1b4562
+2026-12-05 19:04:29,015 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:29,016 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:29,017 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:29,018 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:29,037 INFO LOAD UPDATED | Node: 6196ac83 | CPU: 40.1% | RAM: 75.0% | Tasks: 0
+2026-12-05 19:04:29,038 INFO Received resource report from peer 6196ac83
+2026-12-05 19:04:29,043 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:29,043 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:29,099 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:29,099 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:29,144 INFO LOAD UPDATED | Node: ca1f277f | CPU: 39.8% | RAM: 75.0% | Tasks: 0
+2026-12-05 19:04:29,144 INFO Received resource report from peer ca1f277f
+2026-12-05 19:04:29,215 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:29,215 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:29,254 INFO LOAD UPDATED | Node: 0dbcae8a | CPU: 38.9% | RAM: 75.0% | Tasks: 0
+2026-12-05 19:04:29,254 INFO Received resource report from peer 0dbcae8a
+2026-12-05 19:04:29,258 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:29,259 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:29,259 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:29,259 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:29,259 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:29,259 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:29,259 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:29,260 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:29,260 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:29,332 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:29,332 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:29,334 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:29,335 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:29,370 INFO LOAD UPDATED | Node: b1be60d3 | CPU: 37.9% | RAM: 75.0% | Tasks: 0
+2026-12-05 19:04:29,370 INFO Received resource report from peer b1be60d3
+2026-12-05 19:04:29,441 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:29,441 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:29,451 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:29,451 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:29,454 INFO LOAD UPDATED | Node: 7d15a113 | CPU: 37.1% | RAM: 75.0% | Tasks: 0
+2026-12-05 19:04:29,455 INFO Received resource report from peer 7d15a113
+2026-12-05 19:04:29,487 INFO LOAD UPDATED | Node: 2ecc049d | CPU: 37.4% | RAM: 75.0% | Tasks: 0
+2026-12-05 19:04:29,487 INFO Received resource report from peer 2ecc049d
+2026-12-05 19:04:29,523 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:29,524 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:29,525 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:29,525 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:29,549 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:29,550 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:29,608 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:29,609 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:29,723 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:29,724 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:29,764 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:29,764 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:29,764 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:29,764 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:29,764 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:29,764 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:29,764 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:29,764 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:29,764 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:29,839 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:29,839 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:29,840 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:29,840 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:29,948 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:29,948 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:29,949 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:29,949 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:30,030 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:30,030 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:30,032 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:30,032 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:30,056 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:30,056 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:30,114 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:30,114 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:30,231 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:30,231 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:30,271 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:30,271 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:30,271 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:30,271 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:30,271 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:30,271 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:30,271 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:30,272 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:30,272 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:30,347 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:30,348 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:30,350 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:30,350 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:30,451 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:30,451 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:30,452 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:30,452 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:30,539 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:30,540 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:30,540 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:30,540 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:30,565 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:30,566 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:30,623 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:30,624 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:30,740 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:30,740 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:30,781 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:30,781 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:30,781 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:30,781 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:30,781 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:30,781 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:30,781 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:30,781 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:30,781 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:30,856 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:30,856 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:30,857 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:30,857 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:30,956 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:30,956 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:30,957 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:30,957 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:31,048 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:31,048 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:31,049 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:31,049 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:31,076 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:31,076 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:31,132 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:31,132 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:31,248 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:31,248 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:31,289 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:31,289 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:31,289 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:31,289 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:31,289 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:31,289 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:31,289 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:31,289 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:31,290 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:31,364 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:31,364 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:31,365 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:31,365 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:31,464 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:31,464 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:31,466 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:31,466 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:31,555 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:31,556 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:31,556 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:31,556 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:31,582 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:31,582 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:31,641 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:31,641 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:31,756 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:31,756 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:31,797 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:31,797 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:31,797 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:31,797 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:31,797 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:31,797 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:31,797 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:31,797 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:31,797 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:31,872 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:31,872 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:31,873 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:31,873 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:31,972 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:31,973 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:31,974 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:31,974 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:32,064 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:32,064 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:32,067 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:32,068 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:32,090 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:32,090 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:32,148 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:32,148 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:32,264 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:32,264 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:32,305 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:32,306 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:32,306 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:32,306 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:32,306 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:32,306 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:32,306 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:32,306 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:32,307 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:32,381 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:32,381 INFO [6d93980e] Discovered peer b177157b: None
+2026-12-05 19:04:32,382 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:32,382 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:32,480 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50003)
+2026-12-05 19:04:32,480 INFO [6d93980e] Discovered peer 8e9520e3: None
+2026-12-05 19:04:32,481 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50008)
+2026-12-05 19:04:32,481 INFO [6d93980e] Discovered peer b1be60d3: None
+2026-12-05 19:04:32,566 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50009)
+2026-12-05 19:04:32,566 INFO [6d93980e] Discovered peer 7d15a113: None
+2026-12-05 19:04:32,568 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50004)
+2026-12-05 19:04:32,569 INFO [6d93980e] Discovered peer 2d1b4562: None
+2026-12-05 19:04:32,597 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50010)
+2026-12-05 19:04:32,597 INFO [6d93980e] Discovered peer 2ecc049d: None
+2026-12-05 19:04:32,657 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50005)
+2026-12-05 19:04:32,657 INFO [6d93980e] Discovered peer 6196ac83: None
+2026-12-05 19:04:32,772 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50006)
+2026-12-05 19:04:32,773 INFO [6d93980e] Discovered peer ca1f277f: None
+2026-12-05 19:04:32,809 INFO [6d93980e] Sending beacon to 127.0.0.1:50008
+2026-12-05 19:04:32,810 INFO [6d93980e] Sending beacon to 127.0.0.1:50005
+2026-12-05 19:04:32,810 INFO [6d93980e] Sending beacon to 127.0.0.1:50004
+2026-12-05 19:04:32,810 INFO [6d93980e] Sending beacon to 127.0.0.1:50007
+2026-12-05 19:04:32,811 INFO [6d93980e] Sending beacon to 127.0.0.1:50003
+2026-12-05 19:04:32,811 INFO [6d93980e] Sending beacon to 127.0.0.1:50010
+2026-12-05 19:04:32,811 INFO [6d93980e] Sending beacon to 127.0.0.1:50006
+2026-12-05 19:04:32,811 INFO [6d93980e] Sending beacon to 127.0.0.1:50009
+2026-12-05 19:04:32,811 INFO [6d93980e] Sending beacon to 127.0.0.1:50002
+2026-12-05 19:04:32,885 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50007)
+2026-12-05 19:04:32,885 INFO [6d93980e] Discovered peer 0dbcae8a: None
+2026-12-05 19:04:32,885 INFO [6d93980e] Received UDP packet from ('127.0.0.1', 50002)
+2026-12-05 19:04:32,886 INFO [6d93980e] Discovered peer b177157b: None

@@ -1,0 +1,7 @@
+2026-11-24 20:46:00,461 INFO Node c41b5140 started | TCP: 8002 | UDP: 50002|PID: 6988
+2026-11-24 20:46:00,461 INFO Total tasks restored: 4
+2026-11-24 20:46:00,461 INFO Resource gossip started for node c41b5140
+2026-11-24 20:46:00,462 INFO Worker started on node c41b5140
+2026-11-24 20:46:00,745 INFO Accepted forwarded task 724506dd from node ac5ea943
+2026-11-24 20:46:00,747 INFO Picked up task 724506dd
+2026-11-24 20:46:00,854 INFO Task 724506dd completed: {'worker_pid': 6988, 'weights': [2.4695942571363623, -1.1855881314846284, 0.6926808854479912], 'bias': 0.4116304103380236, 'mse': 9.818564256305353e-05, 'samples': 120, 'epochs': 800}

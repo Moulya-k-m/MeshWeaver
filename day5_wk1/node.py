@@ -76,10 +76,17 @@ class Node:
          duplicate_journal_path
         )
         # Day 32: Network message replay protection.
+        replay_journal_path = (
+                Path(__file__).resolve().parent.parent
+                 / "data"
+                / f"node_{tcp_port}_replay.jsonl"
+)
+
         self.replay_protection = ReplayProtection(
         ttl=10.0,
-        max_entries=10000
-        )
+        max_entries=10000,
+    journal_path=replay_journal_path
+)
 
         # Week 3: Initialize routing decision logger.
         project_root = Path(__file__).resolve().parent.parent
