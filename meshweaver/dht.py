@@ -9,8 +9,8 @@ from meshweaver.protocol import (
     decode_message,
 )
 
-ID_BITS = 160
-BUCKET_COUNT = 256
+ID_BITS = 256
+BUCKET_COUNT = ID_BITS
 DEFAULT_BUCKET_SIZE = 20
 REQUEST_TIMEOUT = 5
 
@@ -20,12 +20,12 @@ REQUEST_TIMEOUT = 5
 # --------------------------------------------------
 
 def generate_node_id(value: str) -> int:
-    """Generate a 160-bit Kademlia node ID."""
+    """Generate a 256-bit Kademlia node ID using SHA-256."""
     if not isinstance(value, str):
         raise TypeError("Node ID input must be a string")
 
     return int.from_bytes(
-        hashlib.sha1(value.encode("utf-8")).digest(),
+        hashlib.sha256(value.encode("utf-8")).digest(),
         byteorder="big",
     )
 
@@ -262,19 +262,43 @@ class DHT:
         """Join a network through a bootstrap peer."""
         self.add_peer(bootstrap_peer)
 
-        await self._send_request(
-            bootstrap_peer,
-            "find_node",
-            {
-                "target": self.node_id,
-                "joining_peer": {
-                    "node_id": self.node_id,
-                    "host": self.node.host,
-                    "port": self.node.port,
-                },
-            },
+        response = await self._send_request(
+            bootstrap_peer, "find_node",
+            {"target": self.node_id,
+             "joining_peer": {"node_id": self.node_id,
+                              "host": self.node.host,
+                              "port": self.node.port}},
         )
-
+        # Walk newly discovered peers in bounded rounds. This is a practical
+        # iterative lookup; it avoids unbounded network crawling.
+        discovered = response.get("payload", {}).get("peers", [])
+        frontier = []
+        for item in discovered:
+            try:
+                peer = Peer(**item)
+                if self.add_peer(peer) and peer.node_id != bootstrap_peer.node_id:
+                    frontier.append(peer)
+            except (TypeError, ValueError):
+                continue
+        queried = {bootstrap_peer.node_id}
+        for _ in range(3):
+            if not frontier:
+                break
+            current, frontier = frontier, []
+            for peer in current:
+                if peer.node_id in queried:
+                    continue
+                queried.add(peer.node_id)
+                try:
+                    reply = await self._send_request(
+                        peer, "find_node", {"target": self.node_id}
+                    )
+                    for item in reply.get("payload", {}).get("peers", []):
+                        candidate = Peer(**item)
+                        if candidate.node_id not in queried and self.add_peer(candidate):
+                            frontier.append(candidate)
+                except (OSError, asyncio.TimeoutError, ConnectionError, ValueError, TypeError):
+                    continue
         return True
 
     async def handle_message(self, message):
@@ -329,7 +353,10 @@ class DHT:
             return create_message(
                 "find_value_response",
                 self.node_id,
-                {"value": self.storage.get(payload.get("key"))},
+                {"value": self.storage.get(payload.get("key")),
+                 "peers": [{"node_id": peer.node_id, "host": peer.host, "port": peer.port}
+                           for peer in self.routing_table.find_closest(
+                               generate_node_id(payload.get("key", "")))]},
             )
 
         return create_message(
@@ -362,21 +389,27 @@ class DHT:
 
         target = generate_node_id(key)
 
-        for peer in self.routing_table.find_closest(target):
-            try:
-                response = await self._send_request(
-                    peer,
-                    "find_value",
-                    {"key": key},
-                )
-
-                value = response.get("payload", {}).get("value")
-
-                if value is not None:
-                    self.storage[key] = value
-                    return value
-
-            except (OSError, asyncio.TimeoutError, ConnectionError):
-                continue
-
+        candidates = self.routing_table.find_closest(target)
+        queried = set()
+        for _ in range(3):
+            if not candidates:
+                break
+            current, candidates = candidates, []
+            for peer in current:
+                if peer.node_id in queried:
+                    continue
+                queried.add(peer.node_id)
+                try:
+                    response = await self._send_request(peer, "find_value", {"key": key})
+                    value = response.get("payload", {}).get("value")
+                    if value is not None:
+                        self.storage[key] = value
+                        return value
+                    for item in response.get("payload", {}).get("peers", []):
+                        candidate = Peer(**item)
+                        if candidate.node_id not in queried:
+                            self.add_peer(candidate)
+                            candidates.append(candidate)
+                except (OSError, asyncio.TimeoutError, ConnectionError, ValueError, TypeError):
+                    continue
         return None

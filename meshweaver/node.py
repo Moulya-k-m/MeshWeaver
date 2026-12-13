@@ -11,12 +11,23 @@ from meshweaver.peer import Peer, PeerRegistry
 from meshweaver.dht import DHT
 from meshweaver.resources import ResourceMonitor
 from meshweaver.scheduler import Scheduler
+from meshweaver.tasks import TaskManager
 
 
-def execute_task(payload):
-    """Execute a supported remote task."""
+def execute_task(payload, registered_functions=None):
+    """Execute a built-in operation or an explicitly registered function.
+
+    Arbitrary Python source and pickled callables are intentionally unsupported.
+    """
+    if not isinstance(payload, dict):
+        raise TypeError("Task payload must be a dictionary")
     operation = payload.get("operation")
     args = payload.get("args", [])
+    if not isinstance(args, (list, tuple)):
+        raise TypeError("Task args must be a list or tuple")
+
+    if registered_functions and operation in registered_functions:
+        return registered_functions[operation](*args)
 
     if operation == "add":
         return sum(args)
@@ -66,11 +77,81 @@ class MeshNode:
         # Resource monitoring and least-load scheduling.
         self.resource_monitor = ResourceMonitor()
         self.scheduler = Scheduler()
+        self.tasks = TaskManager()
+        self.task_functions = {}
 
         # Background resource-sharing task.
         self._resource_task = None
         self._heartbeat_task = None
         self._heartbeat_failures = {}
+
+    def register_task(self, name, function):
+        """Register a trusted local function by name for remote invocation.
+
+        Every node that may execute the function must register the same name.
+        Do not register functions that perform unsafe or untrusted operations.
+        """
+        if not isinstance(name, str) or not name.isidentifier():
+            raise ValueError("Task name must be a valid Python identifier")
+        if not callable(function):
+            raise TypeError("Task function must be callable")
+        if name in {"add", "multiply", "divide"}:
+            raise ValueError("Built-in task names cannot be overridden")
+        self.task_functions[name] = function
+
+    async def submit_task(self, operation, args=None, timeout=30, retries=3):
+        """Submit to a schedulable peer, or execute locally if none are available."""
+        args = [] if args is None else args
+        if not isinstance(args, (list, tuple)):
+            raise TypeError("args must be a list or tuple")
+        record = await self.tasks.create(operation)
+        try:
+            await self.tasks.transition(record.task_id, "scheduled")
+            await self.tasks.transition(record.task_id, "running")
+            try:
+                result = await asyncio.wait_for(
+                    self.route_task({"operation": operation, "args": list(args),
+                                     "task_id": record.task_id}, retries=retries),
+                    timeout=timeout,
+                )
+            except RuntimeError as exc:
+                # A standalone node is still useful for local demos and development.
+                # Fall back locally only when there are no schedulable peers at all;
+                # do not mask failures from peers that were actually contacted.
+                if str(exc) != "No available peers for task execution":
+                    raise
+                record.executor = self.get_node_id()
+                result = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        execute_task,
+                        {"operation": operation, "args": list(args),
+                         "task_id": record.task_id},
+                        self.task_functions,
+                    ),
+                    timeout=timeout,
+                )
+            await self.tasks.transition(record.task_id, "completed", result=result)
+            return result
+        except asyncio.TimeoutError:
+            await self.tasks.transition(record.task_id, "timed_out", error="Task timed out")
+            raise
+        except Exception as exc:
+            await self.tasks.transition(record.task_id, "failed", error=str(exc))
+            raise
+
+    def get_task(self, task_id):
+        return self.tasks.get(task_id)
+
+    def list_tasks(self):
+        return self.tasks.list()
+
+    def get_status(self):
+        """Return a JSON-compatible node status snapshot."""
+        return {"node_id": self.get_node_id(), "host": self.host, "port": self.port,
+                "running": self.server is not None,
+                "peer_count": len(self.get_peers()),
+                "resources": self.resource_monitor.get_resource_usage(),
+                "tasks": self.list_tasks()}
 
     def get_node_id(self):
         return self.identity.get_id()
@@ -295,7 +376,7 @@ class MeshNode:
 
                     if message["type"] == "task":
                         try:
-                            result = execute_task(message["payload"])
+                            result = execute_task(message["payload"], self.task_functions)
 
                             response = create_message(
                                 "result",

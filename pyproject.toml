@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "meshweaver"
+version = "0.2.0"
+description = "An asynchronous peer-to-peer Python task execution framework"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["psutil>=5.9.0"]
+
+[project.optional-dependencies]
+test = ["pytest>=8.0.0", "pytest-asyncio>=0.23"]
+dashboard = ["fastapi>=0.110", "uvicorn>=0.27", "streamlit>=1.32", "requests>=2.31"]
+
+[project.scripts]
+meshweaver = "meshweaver.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["meshweaver*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
