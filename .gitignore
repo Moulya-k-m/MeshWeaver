@@ -25,3 +25,7 @@ Thumbs.db
 htmlcov/
 day5_wk1/data/
 day5_wk1/journal_test.jsonl
+
+build/
+dist/
+*.egg-info/

@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=75", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "meshweaver"
+version = "0.1.0"
+description = "Zero-dependency P2P asynchronous task broker for edge computing"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "cloudpickle>=3.1.2",
+    "psutil>=6.0"
+]
+
+[project.optional-dependencies]
+dashboard = ["streamlit"]
+dev = ["pytest"]
+
+[project.scripts]
+meshweaver-node = "meshweaver_cli:main"
+
+[tool.setuptools]
+py-modules = ["meshweaver_cli"]
+packages = [
+    "day5_wk1",
+    "day7_wk1",
+    "day15_wk3",
+    "day29_wk5",
+    "day32_wk6"
+]

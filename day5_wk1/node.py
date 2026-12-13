@@ -8,6 +8,9 @@ import time
 import uuid
 from pathlib import Path
 
+# Support both repository execution and installed-package execution.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 from discovery import Discovery
 from framing import read_msg, write_msg
 from peer_table import PeerTable
@@ -51,12 +54,14 @@ class Node:
 
         self.table = PeerTable()
 
+        data_dir = Path(os.environ.get(
+            "MESHWEAVER_DATA_DIR",
+            Path.home() / ".meshweaver"
+        ))
+        data_dir.mkdir(parents=True, exist_ok=True)
+
         if journal_path is None:
-            journal_path = os.path.join(
-                os.path.dirname(os.path.abspath(__file__)),
-                "data",
-                f"node_{tcp_port}_tasks.jsonl"
-            )
+            journal_path = data_dir / f"node_{tcp_port}_tasks.jsonl"
 
         self.store = TaskStore(
             node_id,
@@ -67,20 +72,16 @@ class Node:
 
         # Day 29: Duplicate execution protection.
         duplicate_journal_path = (
-                Path(__file__).resolve().parent.parent
-                 / "data"
-                / f"node_{tcp_port}_duplicate_requests.jsonl"
-            )
+            data_dir / f"node_{tcp_port}_duplicate_requests.jsonl"
+        )
 
         self.duplicate_guard = DuplicateExecutionGuard(
          duplicate_journal_path
         )
         # Day 32: Network message replay protection.
         replay_journal_path = (
-                Path(__file__).resolve().parent.parent
-                 / "data"
-                / f"node_{tcp_port}_replay.jsonl"
-)
+            data_dir / f"node_{tcp_port}_replay.jsonl"
+        )
 
         self.replay_protection = ReplayProtection(
         ttl=10.0,
@@ -89,11 +90,11 @@ class Node:
 )
 
         # Week 3: Initialize routing decision logger.
-        project_root = Path(__file__).resolve().parent.parent
+        routing_log_dir = data_dir / "routing_logs"
+        routing_log_dir.mkdir(parents=True, exist_ok=True)
 
         self.routing_logger = RoutingDecisionLogger(
-            project_root / "day15_wk3" / "routing_logs"
-            / f"node_{tcp_port}.jsonl"
+            routing_log_dir / f"node_{tcp_port}.jsonl"
         )
 
         self.scheduler = Scheduler(self.table)
