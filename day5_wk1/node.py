@@ -27,6 +27,7 @@ sys.path.insert(
     str(Path(__file__).resolve().parent.parent)
 )
 
+from day28_wk5.node_recovery import NodeFailureRecovery
 from day29_wk5.duplicate_guard import DuplicateExecutionGuard
 from day32_wk6.replay_protection import ReplayProtection
 
@@ -68,26 +69,32 @@ class Node:
             journal_path=journal_path
         )
 
+        # Day 28: Recover tasks assigned to failed peers.
+        self.recovery = NodeFailureRecovery(self.store)
+
+        # Track remotely forwarded tasks and retain their payloads
+        # for recovery if the destination peer fails.
         self.remote_tasks = {}
 
-        # Day 29: Duplicate execution protection.
+        # Day 29: Duplicate request protection.
         duplicate_journal_path = (
             data_dir / f"node_{tcp_port}_duplicate_requests.jsonl"
         )
 
         self.duplicate_guard = DuplicateExecutionGuard(
-         duplicate_journal_path
+            duplicate_journal_path
         )
+
         # Day 32: Network message replay protection.
         replay_journal_path = (
             data_dir / f"node_{tcp_port}_replay.jsonl"
         )
 
         self.replay_protection = ReplayProtection(
-        ttl=10.0,
-        max_entries=10000,
-    journal_path=replay_journal_path
-)
+            ttl=10.0,
+            max_entries=10000,
+            journal_path=replay_journal_path
+        )
 
         # Week 3: Initialize routing decision logger.
         routing_log_dir = data_dir / "routing_logs"
@@ -290,6 +297,7 @@ class Node:
                             "host": peer["host"],
                             "tcp_port": peer["tcp_port"],
                             "node_id": peer["node_id"],
+                            "payload": payload,
                         }
 
                         self.routing_logger.record(
@@ -483,14 +491,15 @@ class Node:
                         "Rejected message with invalid HMAC signature"
                     )
                     break
+
                 if not self.replay_protection.check_and_register(
                     req.get("message_id")
-                    ):
-                         logging.warning(
+                ):
+                    logging.warning(
                         "Rejected replayed message: %s",
                         req.get("message_id")
-                         )
-                         break
+                    )
+                    break
 
                 response = await self.handle_request(req)
 
@@ -533,10 +542,63 @@ class Node:
                 )
 
                 if new == "DEAD":
+
                     self.gossip.remove_peer(node_id)
+
                     self.scheduler.load_reports.pop(
                         node_id, None
                     )
+
+                    # Day 28: Recover tasks assigned to the dead node.
+                    try:
+                        recovered = await self.recovery.recover_node(
+                            node_id
+                        )
+
+                        logging.warning(
+                            "NODE FAILURE RECOVERY | "
+                            "Node: %s | Tasks requeued: %d",
+                            node_id[:8],
+                            recovered,
+                        )
+
+                    except Exception:
+                        logging.exception(
+                            "Failed to recover tasks from node %s",
+                            node_id[:8],
+                        )
+
+                    # Recover tasks originally forwarded to this peer.
+                    for task_id, remote in list(
+                        self.remote_tasks.items()
+                    ):
+
+                        if remote["node_id"] != node_id:
+                            continue
+
+                        try:
+                            # Avoid inserting the same task twice.
+                            if self.store.get(task_id) is None:
+                                await self.store.add(
+                                    remote["payload"],
+                                    task_id=task_id,
+                                    origin=self.node_id,
+                                )
+
+                            self.remote_tasks.pop(task_id, None)
+
+                            logging.warning(
+                                "REMOTE TASK RECOVERED | "
+                                "Task: %s | Failed peer: %s",
+                                task_id,
+                                node_id[:8],
+                            )
+
+                        except Exception:
+                            logging.exception(
+                                "Failed to recover remote task %s",
+                                task_id,
+                            )
 
             await asyncio.sleep(1.0)
 

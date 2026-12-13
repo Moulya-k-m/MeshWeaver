@@ -26,6 +26,8 @@ packages = [
     "day5_wk1",
     "day7_wk1",
     "day15_wk3",
+    "day28_wk5",
     "day29_wk5",
     "day32_wk6"
+
 ]

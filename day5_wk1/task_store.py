@@ -28,7 +28,6 @@ class Task:
     updated: float = 0.0
     started_at: float = None
     claim_id: str = None
-    
 
 
 class TaskStore:
@@ -100,7 +99,8 @@ class TaskStore:
         payload,
         max_retries=None,
         origin=None,
-        task_id=None
+        task_id=None,
+        hops=0
     ):
         task_id = task_id or str(uuid.uuid4())
 
@@ -119,6 +119,7 @@ class TaskStore:
                 if max_retries is None
                 else max_retries
             ),
+            hops=hops,
             origin=origin,
             created=now,
             updated=now
