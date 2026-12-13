@@ -1,386 +1,316 @@
 # 🕸️ MeshWeaver
 ### Zero-Dependency P2P Async Task Broker
 
-**A Decentralized Task Processing System Built with Python**
+**A decentralized, fault-tolerant task processing system built using Python.**
+
+MeshWeaver is a peer-to-peer asynchronous task broker designed to distribute workloads across multiple nodes without relying on centralized message brokers such as Redis or RabbitMQ.
+
+It combines decentralized peer discovery, resource-aware scheduling, distributed task execution, fault detection, recovery, and secure communication to create a resilient distributed computing environment.
 
 ---
 
-## 📌 Overview
+## 📌 Table of Contents
 
-**MeshWeaver** is a decentralized peer-to-peer asynchronous task broker developed using Python. It enables multiple independent nodes to discover one another, exchange resource information, distribute tasks, and execute workloads without relying on centralized message brokers such as Redis or RabbitMQ.
+1. [Project Overview](#-project-overview)
+2. [Problem Statement](#-problem-statement)
+3. [System Architecture](#-system-architecture)
+4. [Core Features](#-core-features)
+5. [Task Execution Workflow](#-task-execution-workflow)
+6. [Reliability and Fault Tolerance](#-reliability-and-fault-tolerance)
+7. [Security and Data Persistence](#-security-and-data-persistence)
+8. [Performance and Testing](#-performance-and-testing)
+9. [Technology Stack](#-technology-stack)
+10. [Project Structure](#-project-structure)
+11. [Installation and Setup](#-installation-and-setup)
+12. [Running Tests](#-running-tests)
+13. [Design Considerations and Limitations](#-design-considerations-and-limitations)
+14. [Future Scope](#-future-scope)
+15. [Project Information](#-project-information)
 
-The project focuses on building a fault-aware distributed system combining peer discovery, Kademlia-style routing, resource monitoring, intelligent scheduling, remote execution, execution tracking, authentication, and failure recovery.
+---
 
-MeshWeaver incorporates persistent task tracking, duplicate submission protection, worker failure simulation, and persistent network message replay protection to improve reliability and security.
+## 🚀 Project Overview
 
-## 🎯 Key Objectives
+Traditional task processing systems often depend on centralized infrastructure to manage task distribution and execution. This can introduce bottlenecks and create single points of failure.
 
-- Build decentralized communication between peer nodes.
-- Implement peer discovery and Kademlia-style routing.
-- Monitor CPU, RAM, and node workload.
-- Exchange resource information through asynchronous gossip.
-- Develop reliability-aware and load-aware task scheduling.
-- Enable remote task execution with local fallback.
-- Maintain persistent execution history and task analytics.
-- Detect node failures and recover unfinished tasks.
-- Implement timeout detection and bounded retry management.
-- Prevent duplicate task submissions using idempotency keys.
-- Implement persistent duplicate request caching.
-- Simulate worker crashes and execution timeouts.
-- Implement HMAC-based message authentication.
-- Prevent replayed network messages.
-- Validate the system through automated and network stress testing.
+MeshWeaver explores a decentralized alternative in which multiple nodes communicate directly, discover one another, exchange resource information, and distribute tasks across the network.
+
+The system is designed around three major principles:
+
+- **Decentralization:** Nodes communicate through a peer-to-peer network.
+- **Reliability:** Failed or unresponsive workers can be detected and handled.
+- **Security:** Task-related communication is protected through message authentication and replay prevention.
+
+The project was developed incrementally, with individual development milestones and corresponding documentation maintained in their respective folders.
+
+## 🎯 Problem Statement
+
+To design and implement a lightweight distributed task broker that enables multiple independent nodes to communicate and execute asynchronous tasks without depending on external centralized message-broker infrastructure.
+
+The system aims to provide:
+
+- Decentralized node discovery and communication.
+- Efficient task allocation based on worker resources and reliability.
+- Fault detection and task recovery.
+- Protection against duplicate execution and replayed messages.
+- Persistent task and network state across restarts.
+
+---
 
 ## 🏗️ System Architecture
 
-MeshWeaver follows a peer-to-peer architecture in which nodes communicate and coordinate directly.
+MeshWeaver follows a peer-to-peer architecture in which participating nodes communicate directly over the network.
 
 ```mermaid
 flowchart TD
-    A[Peer Nodes] --> B[Peer Discovery]
+    A[Node Initialization] --> B[Peer Discovery]
     B --> C[Kademlia Routing]
     C --> D[Resource Monitoring]
     D --> E[Resource Gossip]
-    E --> F[Intelligent Scheduler]
-    F --> G[Task Dispatcher]
-    G --> H[Remote Execution]
-    G --> I[Local Fallback]
-    H --> J[Task Processing]
-    I --> J
-    J --> K[Execution Tracking]
-    K --> L[Persistent History]
-    L --> M[Task Analytics]
-    L --> N[Node Reliability]
+    E --> F[Task Scheduling]
+    F --> G[Task Coordinator]
+    G --> H[Remote Executor]
+    H --> I[Worker Node]
+    I --> J[Task Result]
+    J --> K[Result Verification]
+    K --> L[Persistent Journal]
+
+    M[Failure Detection] --> N[Recovery Manager]
     N --> F
 
-    O[Failure Detection] --> P[Task Recovery]
-    P --> Q[Task Reassignment]
-    Q --> G
-
-    R[Task Timeout] --> S[Retry Management]
-    S --> G
-
-    T[Task Submission] --> U[Duplicate Execution Guard]
-    U --> G
-    U --> V[Persistent Idempotency Journal]
-
-    W[Network Message] --> X[HMAC Authentication]
-    X --> Y[Replay Protection]
-    Y --> G
-    Y --> Z[Persistent Replay Journal]
+    O[HMAC Authentication] --> H
+    P[Replay Protection] --> H
 ```
 
-### How It Works
+### Major Components
 
-1. **Peer Discovery:** Nodes discover and establish communication with other peers.
-2. **Routing:** Peer information is maintained using Kademlia-style routing.
-3. **Resource Monitoring:** Each node monitors CPU, RAM, and active workload.
-4. **Resource Gossip:** Nodes exchange resource reports asynchronously.
-5. **Intelligent Scheduling:** The scheduler evaluates reliability, resources, execution performance, and current workload.
-6. **Task Dispatch:** Tasks are assigned to eligible remote nodes or handled through local execution.
-7. **Execution Tracking:** Task submissions, assignments, completions, and failures are recorded.
-8. **Failure Recovery:** Unfinished tasks from failed nodes can be requeued within configured retry limits.
-9. **Timeout Management:** Tasks exceeding their execution timeout can be requeued.
-10. **Duplicate Protection:** Repeated requests using the same idempotency key reuse cached acceptance responses.
-11. **Authentication:** Network messages are authenticated using HMAC-SHA256.
-12. **Replay Protection:** Previously received message identifiers are rejected before request execution.
-13. **Persistent Replay Detection:** Replay identifiers are stored in JSONL journals and restored when nodes restart.
-
-## ✨ Key Features
-
-| Feature | Description |
+| Component | Responsibility |
 |---|---|
-| P2P Communication | Decentralized UDP and TCP communication |
-| Peer Discovery | Bootstrap-based peer discovery |
-| Kademlia Routing | Node IDs, XOR distance, K-buckets and FIND_NODE |
-| Resource Monitoring | CPU, RAM and active-task monitoring |
-| Resource Gossip | Asynchronous resource exchange |
-| HMAC Authentication | SHA-256-based message authentication |
-| Replay Protection | Duplicate authenticated message rejection |
-| Persistent Replay Detection | JSONL-based replay history restoration |
-| Reliability Scheduling | Historical node reliability scoring |
-| Load-Aware Scheduling | Workload-based scheduling adjustment |
-| Remote Execution | Distributed task execution |
-| Local Fallback | Local execution when remote forwarding fails |
-| Execution Tracking | Persistent execution history |
-| Task Analytics | Execution and performance analysis |
-| Node Recovery | Recovery of unfinished tasks |
-| Timeout Management | Timeout detection and retry handling |
-| Claim Safety | UUID-based task claim validation |
-| Duplicate Protection | Idempotency-based duplicate submission prevention |
-| Persistent Idempotency | JSONL-based cache restoration |
-| Worker Failure Simulation | Simulated crashes and recovery |
+| Peer Discovery | Discovers and connects participating nodes. |
+| Kademlia Routing | Maintains decentralized node lookup and routing information. |
+| Resource Monitoring | Tracks worker resource availability and performance. |
+| Gossip Protocol | Shares node resource information across the network. |
+| Scheduler | Selects suitable workers for task execution. |
+| Task Coordinator | Tracks task assignment and execution state. |
+| Remote Executor | Handles remote task submission and result retrieval. |
+| Failure Detection | Identifies unresponsive or failed nodes. |
+| Recovery Manager | Handles recovery and retry-related operations. |
+| Persistent Journal | Stores important execution and replay-protection information. |
 
-## 🧠 Intelligent Scheduling
+---
 
-MeshWeaver uses reliability-aware scheduling to select suitable nodes for task execution.
+## ⚙️ Core Features
 
-The scheduler considers:
+### 1. Peer-to-Peer Networking
 
-- **Node Reliability:** Historical task success rate.
-- **CPU Availability:** Available processing capacity.
-- **RAM Availability:** Available memory.
-- **Execution Performance:** Historical execution time.
-- **Current Workload:** Number of active tasks.
+- UDP-based node discovery and heartbeat communication.
+- TCP-based communication with message framing.
+- Peer health monitoring using ALIVE, SUSPECT, and DEAD states.
+- Gossip-based sharing of network information.
+- Multi-node communication without a centralized broker.
 
-### Reliability-Aware Scheduling – Day 19
+### 2. Decentralized Node Discovery
 
-Introduced weighted scoring based on node reliability, CPU availability, RAM availability, and execution performance.
+- 160-bit Kademlia node identifiers.
+- XOR distance calculation.
+- K-bucket routing tables.
+- Bootstrap-based network joining.
+- FIND_NODE requests and distributed lookup management.
 
-### Load-Aware Scheduling – Day 23
+### 3. Resource-Aware Task Scheduling
 
-Introduced a workload penalty to prevent repeatedly selecting heavily loaded nodes.
+Workers share resource information, allowing the scheduler to make informed task-placement decisions.
 
-```text
-Load Penalty = min(Active Tasks × 2, 30)
+The scheduling system considers:
 
-Final Score = Base Score - Load Penalty
-```
+- Worker reliability.
+- CPU utilization.
+- RAM utilization.
+- Historical execution performance.
+- Active task load.
 
-## 🛡️ Fault Tolerance and Recovery
+The scheduler uses a weighted scoring approach:
 
-MeshWeaver includes mechanisms to handle node failures and reduce the impact of interrupted task execution.
-
-- Detects unavailable peers.
-- Removes dead peers from eligible scheduling candidates.
-- Supports local fallback.
-- Identifies unfinished tasks assigned to failed nodes.
-- Requeues eligible tasks.
-- Enforces configurable retry limits.
-- Detects execution timeouts.
-- Supports task reassignment.
-- Invalidates stale task claims.
-- Records failure events and task-state summaries.
-- Simulates worker crashes and validates recovery behavior.
-
-## ⚡ Day 24 – Multi-Worker Stress Testing
-
-Validated high-volume task processing using four concurrent in-process workers.
-
-| Parameter | Value |
+| Scheduling Factor | Weight |
 |---|---:|
-| Tasks submitted | 200 |
-| Workers | 4 |
-| Tasks per worker | 50 |
-| Tasks completed | 200 |
+| Reliability | 0.50 |
+| CPU Utilization | 0.25 |
+| RAM Utilization | 0.15 |
+| Performance | 0.10 |
 
-### Verified Results
+A load penalty is also incorporated to discourage assigning excessive work to already-busy workers.
 
-| Metric | Result |
-|---|---:|
-| Task completion | 200/200 |
-| Execution time | 0.1125 seconds |
-| Throughput | 1,777.32 tasks/second |
-| Tests passed | 4/4 |
+### 4. Distributed Task Execution
 
-*This is an in-process concurrent-worker stress test, not a multi-machine network benchmark.*
+- Remote task submission.
+- Task result retrieval.
+- Coordinator-based execution tracking.
+- Signed task responses.
+- Claim-based execution ownership.
+- Duplicate completion prevention.
+- Timeout and retry handling.
 
-## ⏱️ Day 25 – Task Timeout and Retry Management
+### 5. Monitoring and Analytics
 
-- Implemented timeout detection.
-- Added automatic requeueing.
-- Supported worker reassignment.
-- Enforced retry limits.
-- Prevented completed tasks from being unnecessarily requeued.
-- Added timeout configuration validation.
+- Execution history tracking.
+- Scheduler and routing logs.
+- Worker performance analytics.
+- Resource and health monitoring.
+- Health classification based on configured thresholds.
 
-**Day 25 test result: 6/6 passed.**
+### 6. Fault Tolerance
 
-## 🌐 Day 26 – Multi-Process Network Stress Testing
+- Peer failure detection.
+- Dead-node cleanup.
+- Worker failure simulation.
+- Bounded task recovery.
+- Timeout management.
+- Stale task-claim invalidation.
+- Persistent recovery-related information.
 
-Developed an authenticated TCP network stress-testing module.
+---
 
-### Configuration
+## 🔄 Task Execution Workflow
 
-| Parameter | Value |
-|---|---:|
-| Node processes | 10 |
-| TCP ports | 8001–8010 |
-| Requests per node | 100 |
-| Total requests | 1,000 |
-| Maximum concurrency | 50 |
+The general task execution process follows these stages:
 
-### Verified Results
+1. A node joins the peer-to-peer network.
+2. The node discovers other available peers.
+3. Resource information is exchanged through gossip.
+4. A task is submitted to the task coordinator.
+5. The scheduler evaluates available workers.
+6. A suitable worker is selected.
+7. The task is assigned with a unique claim identifier.
+8. The remote executor submits the task.
+9. The worker processes the task and returns the result.
+10. The coordinator verifies the completion and updates the execution state.
+11. Relevant execution information is recorded in persistent storage.
 
-| Metric | Result |
-|---|---:|
-| Successful requests | 1,000 |
-| Failed requests | 0 |
-| Success rate | 100% |
-| Average response time | 26.16 ms |
-| Total duration | 0.633 seconds |
-| Throughput | 1,580.67 requests/second |
-| Tests passed | 9/9 |
+---
 
-*These results represent authenticated TCP HELLO/HELLO_ACK communication across ten local node processes. They do not represent remote multi-machine task-execution throughput.*
+## 🛡️ Reliability and Fault Tolerance
 
-## 🔐 Day 27 – Task Claim Safety
+MeshWeaver incorporates multiple mechanisms to improve execution reliability.
 
-- Introduced UUID-based task claim identification.
-- Integrated `claim_id` into the Task model.
-- Validated task ownership and claim identity.
-- Prevented stale workers from completing tasks.
-- Added dedicated claim safety tests.
+**Task Claim Safety**
+- Unique claim identifiers for task ownership.
+- Validation of worker identity.
+- Rejection of stale or unauthorized completion attempts.
+- Prevention of duplicate task completion.
 
-**Day 27: Five dedicated claim safety tests.**
+**Idempotency**
+- Duplicate request detection.
+- Persistent idempotency information.
+- Request deduplication to avoid unnecessary repeated execution.
 
-## ♻️ Day 28 – Node Failure Recovery
+**Failure Recovery**
+- Worker failure simulation.
+- Timeout-based failure handling.
+- Retry mechanisms.
+- Stale claim invalidation.
+- Recovery tracking and reporting.
 
-- Created a dedicated node failure recovery component.
-- Integrated recovery with TaskStore.
-- Identified unfinished tasks assigned to failed nodes.
-- Requeued eligible tasks.
-- Enforced retry restrictions.
+These mechanisms help maintain consistent task execution even when individual workers become unavailable.
 
-**Day 28: Five dedicated recovery tests.**
+---
 
-## 🔁 Day 29 – Duplicate Execution Prevention
+## 🔐 Security and Data Persistence
 
-Introduced the `DuplicateExecutionGuard` component.
+### Message Authentication
 
-- Idempotency-key-based duplicate request detection.
-- Successful response caching.
-- Asynchronous locking for concurrent duplicate requests.
-- RemoteExecutor integration.
-- Request ID propagation during task forwarding.
-- Protection against repeated task acceptance.
+MeshWeaver uses HMAC-based message authentication to verify the integrity and authenticity of supported network messages.
 
-**Day 29: 6/6 tests passed.**
+### Replay Protection
 
-## 💾 Day 30 – Persistent Idempotency Cache
+The replay-protection mechanism includes:
 
-Extended duplicate execution protection using JSONL-based persistence.
+- Unique message identifiers.
+- Timestamp validation.
+- Configurable message freshness checks.
+- TTL-based replay tracking.
+- Thread-safe replay detection.
+- Persistent replay journals.
+- Restoration of replay-protection state after restart.
 
-- Stores successful task acceptance responses.
-- Restores cached responses during initialization.
-- Handles corrupted journal entries.
-- Prevents rejected responses from being persisted.
-- Integrates node-specific duplicate request journals.
-- Preserves concurrency protection.
+### Persistent Storage
 
-**Day 30: 3/3 tests passed.**
+Important system information is stored using JSONL-based journals.
 
-## 🚨 Day 31 – Worker Failure Simulation and Recovery
+Persistence is used for:
 
-Introduced a dedicated worker failure simulator.
+- Task execution records.
+- Execution history.
+- Idempotency information.
+- Replay-protection records.
+- Recovery-related state.
 
-- Simulates worker crashes.
-- Recovers unfinished tasks.
-- Simulates execution timeouts.
-- Supports worker reassignment.
-- Invalidates stale claim identifiers.
-- Enforces retry limits.
-- Records failure history.
-- Generates task-state reports.
+This allows selected system state to survive process restarts.
 
-The simulator reuses existing recovery and timeout components instead of duplicating their logic.
+---
 
-**Day 31: 8/8 tests passed.**
+## 📊 Performance and Testing
 
-## 🔐 Day 32 – Network Message Replay Protection
+MeshWeaver was evaluated through automated tests, multi-node experiments, and workload simulations.
 
-Introduced network message replay protection to strengthen authenticated communication.
+### Recorded Performance Results
 
-### Key Implementations
+| Experiment | Configuration | Result |
+|---|---|---|
+| Distributed Task Execution | 200 tasks across 4 workers | 50 tasks per worker |
+| Task Processing Benchmark | 200 tasks | 0.1125 seconds |
+| Measured Task Throughput | 200-task benchmark | 1,777.32 tasks/second |
+| TCP Communication Stress Test | 10 nodes, 1,000 requests | 100% success |
+| Average TCP Response Time | 1,000 requests | 26.16 ms |
+| Total TCP Stress Test Duration | 1,000 requests | 0.633 seconds |
+| Measured TCP Throughput | 1,000 requests | 1,580.67 requests/second |
 
-**1. Unique Message Identification**
+*Note: These are results from the recorded local benchmark and stress-test configurations. They should not be interpreted as multi-machine production benchmark results.*
 
-- Added UUID-based `message_id` to signed messages.
-- Generates a fresh identifier for every signed transmission.
-- Includes message identifiers in HMAC calculations.
+### Automated Testing
 
-**2. Message Authentication**
+The project includes tests covering:
 
-- HMAC-SHA256 verification.
-- Constant-time signature comparison.
-- Message timestamp validation.
-- Ten-second message freshness window.
-- Invalid message identifier rejection.
+- Network communication.
+- Peer discovery and routing.
+- Resource gossip.
+- Scheduling decisions.
+- Remote task execution.
+- Task ownership and claim validation.
+- Duplicate execution prevention.
+- Worker failure and recovery.
+- Timeout and retry behavior.
+- Message authentication.
+- Replay protection.
+- Persistent state restoration.
 
-**3. Replay Protection**
+**Latest recorded full test-suite result:**
 
-Introduced a dedicated `ReplayProtection` component.
+- Total tests passed: **172**
+- Execution time: **20.50 seconds**
+- Command: `python -m pytest -q`
 
-- Tracks previously received message identifiers.
-- Rejects duplicate messages.
-- Supports configurable expiration.
-- Implements cache cleanup.
-- Limits cache capacity to 10,000 entries.
-- Uses thread-safe cache access.
+---
 
-**4. Node Integration**
+## 💻 Technology Stack
 
-- Integrated replay protection into the Node class.
-- Checks authenticated incoming TCP messages.
-- Rejects replayed messages before request execution.
-- Preserves existing duplicate execution protection.
-
-**Day 32 initial test result: 14/14 passed.**
-
-## 💾 Day 33 – Persistent Network Replay Protection
-
-Day 33 extends Day 32 replay protection to retain previously received message identifiers across node restarts.
-
-Previously, replay identifiers were maintained only in memory. Restarting a node would clear its replay detection history.
-
-### Key Implementations
-
-- Introduced persistent replay journaling using JSONL.
-- Added configurable replay journal paths.
-- Restores previously registered message identifiers during initialization.
-- Persists newly accepted message identifiers.
-- Rejects previously received messages after node restarts.
-- Retains TTL-based expiration.
-- Preserves maximum cache capacity.
-- Integrates node-specific replay journals into the Node class.
-
-### Replay Persistence Workflow
-
-1. A node receives an authenticated network message.
-2. HMAC verification validates its authenticity.
-3. ReplayProtection checks the message identifier.
-4. New identifiers are recorded in memory and the JSONL journal.
-5. Duplicate identifiers are rejected.
-6. When the node restarts, previously recorded identifiers are restored.
-7. Replayed messages within the validity window remain rejected.
-8. Expired identifiers become eligible for acceptance again.
-
-### Journal Storage
-
-```text
-data/
-└── node_<tcp_port>_replay.jsonl
-```
-
-### Day 33 Testing
-
-Dedicated tests cover:
-
-- Replay detection after simulated node restart.
-- Acceptance of expired messages after restart.
-
-The existing Day 32 test suite also validates replay detection, expiration, capacity management, and concurrent access.
-
-**Latest verified full-project regression before adding the standalone Day 33 tests: 170 tests passed.**
-
-## 🛠️ Technology Stack
-
-| Technology | Usage |
+| Technology | Purpose |
 |---|---|
 | Python | Core implementation |
-| asyncio | Asynchronous operations |
-| UDP / TCP | Network communication |
-| JSON | Message encoding |
-| cloudpickle | Function serialization |
-| HMAC-SHA256 | Message authentication |
-| SHA-1 | Node identifiers |
-| UUID | Unique task, request, claim and message identifiers |
-| JSONL | Persistent journals and execution history |
-| threading | Thread-safe replay cache |
-| pytest | Automated testing |
-| Git & GitHub | Version control |
+| UDP | Discovery and heartbeat communication |
+| TCP | Reliable node-to-node communication |
+| Kademlia | Decentralized routing and lookup |
+| HMAC | Message authentication |
+| JSON / JSONL | Data serialization and persistence |
+| Cloudpickle | Python object serialization |
+| Threading | Concurrent operations |
+| Pytest | Automated testing |
+| Git and GitHub | Version control and collaboration |
+
+---
 
 ## 📁 Project Structure
+
+The repository is organized into milestone-wise development folders, with individual README files documenting the work completed in each milestone.
 
 ```text
 MeshWeaver/
@@ -388,241 +318,143 @@ MeshWeaver/
 ├── day1_wk1/
 ├── day2_wk1/
 ├── day3_wk1/
-├── day4_wk1/
-├── day5_wk1/
-│   ├── node.py
-│   ├── security.py
-│   ├── framing.py
-│   ├── scheduler.py
-│   ├── task_store.py
-│   └── ...
-│
-├── day6_wk1/
-├── day7_wk1/
-├── day8_wk2/
-├── day9_wk2/
-├── day10_wk2/
-├── day11_wk2/
-├── day12_day13_wk2/
-├── day14_wk2/
-│
-├── day15_wk3/
-├── day16_wk3/
-├── day17_wk3/
-├── day18_wk3/
-├── day19_wk3/
-│
-├── day20_wk4/
-├── day21_wk4/
-├── day22_wk4/
-├── day23_wk4/
-├── day24_wk4/
-├── day25_wk4/
-│
-├── day26_wk5/
-├── day27_wk5/
-├── day28_wk5/
-├── day29_wk5/
-├── day30_wk5/
-├── day31_wk5/
-│
-├── day32_wk6/
-│   ├── replay_protection.py
-│   ├── test_replay_protection.py
-│   ├── test_replay_integration.py
-│   └── README.md
-│
+├── ...
 ├── day33_wk6/
-│   ├── __init__.py
-│   ├── test_persistent_replay.py
-│   └── README.md
 │
 ├── data/
+│
 ├── audit_logs/
+│
+├── day15_wk3/
+│   └── routing_logs/
+│
 ├── requirements.txt
-└── README.md
+├── README.md
+└── .gitignore
 ```
 
-*Shared security implementation remains in the core Day 5 node and security modules, while development-day folders contain their corresponding features and tests.*
+*The above is a simplified representation of the repository. Each milestone folder contains its respective implementation, tests, and README documentation.*
 
-## 📅 Development Progress
+---
 
-| Development Phase | Focus | Status |
-|---|---|---|
-| Week 1 | Communication and core node foundations | Completed |
-| Week 2 | Peer discovery, routing and resource coordination | Completed |
-| Week 3 | Routing reliability, analytics and scheduling | Completed |
-| Week 4 | Distributed execution, recovery and timeout management | Completed |
-| Week 5 | Network testing, task safety and failure recovery | Completed through Day 31 |
-| Week 6 | Authentication and replay protection | Day 33 implementation in progress |
+## 🛠️ Installation and Setup
 
-## 🧪 Testing and Validation
+### Prerequisites
 
-MeshWeaver uses pytest for automated testing.
-
-### Run the Complete Test Suite
-
-```powershell
-python -m pytest -v
-```
-
-### Run Individual Test Suites
-
-```powershell
-python -m pytest day24_wk4/ -v
-python -m pytest day25_wk4/ -v
-python -m pytest day26_wk5/ -v
-python -m pytest day27_wk5/ -v
-python -m pytest day28_wk5/ -v
-python -m pytest day29_wk5/ -v
-python -m pytest day30_wk5/ -v
-python -m pytest day31_wk5/ -v
-python -m pytest day32_wk6/ -v
-python -m pytest day33_wk6/ -v
-```
-
-### Verified Milestone Results
-
-| Milestone | Verified Result |
-|---|---|
-| Day 14 | Three-node integration |
-| Day 22 | 5 tests passed |
-| Day 23 | 9 tests passed |
-| Day 24 | 4 tests passed |
-| Day 24 | 200/200 tasks completed |
-| Day 25 | 6 tests passed |
-| Day 26 | 9 tests passed |
-| Day 26 | 1,000/1,000 network requests successful |
-| Day 27 | 5 dedicated claim safety tests |
-| Day 28 | 5 dedicated recovery tests |
-| Day 29 | 6 tests passed |
-| Day 30 | 3 tests passed |
-| Day 31 | 8 tests passed |
-| Day 32 | 14 initial tests passed; 15 after persistence enhancement |
-| Full regression | 169 initially; 170 after persistence enhancement |
-
-*The Day 33 standalone tests have been added, but their final execution and the updated full regression count must be verified before marking the milestone fully validated.*
-
-## 🚀 Installation and Setup
+- Python 3.10 or later (use a version compatible with the project's dependencies).
+- Git.
+- Windows, Linux, or macOS.
 
 ### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/Moulya-k-m/MeshWeaver.git
-cd MeshWeaver
 ```
 
-### 2. Switch to the Development Branch
+### 2. Navigate to the Project Directory
 
 ```bash
-git checkout Navya
+cd MeshWeaver
 ```
 
 ### 3. Create a Virtual Environment
 
 ```bash
-py -m venv .venv
+python -m venv .venv
 ```
 
-### 4. Activate the Environment
+### 4. Activate the Virtual Environment
 
-Windows PowerShell:
+**Windows PowerShell:**
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
+.venv\Scripts\Activate.ps1
 ```
 
-### 5. Configure Environment Variables
+**Linux / macOS:**
 
-```powershell
-$env:MESHWEAVER_SECRET = "your-secret-key"
+```bash
+source .venv/bin/activate
 ```
 
-Use the same secret across nodes that need to authenticate one another.
-
-### 6. Install Dependencies
+### 5. Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 7. Run Tests
+---
 
-```powershell
+## 🧪 Running Tests
+
+To execute the complete automated test suite:
+
+```bash
+python -m pytest -q
+```
+
+To run tests with detailed output:
+
+```bash
 python -m pytest -v
 ```
 
-## 🔄 Project Roadmap
+To run tests for a specific milestone folder:
 
-### Completed
+```bash
+python -m pytest day33_wk6/ -v
+```
 
-- [x] UDP/TCP communication and message framing
-- [x] Peer discovery and Kademlia-style routing
-- [x] Resource monitoring and gossip
-- [x] Authenticated resource reports
-- [x] Three-node integration testing
-- [x] Routing reliability and local fallback
-- [x] Execution tracking and persistent history
-- [x] Task analytics and node reliability
-- [x] Reliability-aware scheduling
-- [x] Remote task execution and scheduler integration
-- [x] Unified coordinator integration
-- [x] Bounded failed-node task recovery
-- [x] Retry limit enforcement
-- [x] Load-aware scheduling
-- [x] 200-task stress testing
-- [x] Task timeout detection and automatic requeueing
-- [x] Authenticated TCP network stress testing
-- [x] Ten-process local network testing
-- [x] Task claim safety
-- [x] Dedicated node failure recovery
-- [x] Idempotency-based duplicate submission protection
-- [x] Persistent duplicate request cache
-- [x] Worker crash simulation and unfinished task recovery
-- [x] Execution timeout failure simulation
-- [x] Stale claim invalidation
-- [x] Failure history and task-state reporting
-- [x] Unique authenticated network message identifiers
-- [x] TCP network message replay protection
-- [x] Replay cache expiration and capacity management
-- [x] Persistent replay detection implementation across node restarts
-
-### Remaining Work
-
-- [ ] Expanded replay protection for other communication paths
-- [ ] Real multi-machine network stress testing
-- [ ] Larger-scale cluster benchmarking
-- [ ] Expanded end-to-end network failure testing
-- [ ] Final integration and regression testing
-- [ ] Final project documentation and demonstration
-
-## 👩‍💻 Project Information
-
-| Detail | Information |
-|---|---|
-| Project | MeshWeaver |
-| Organization | Infotact Solutions |
-| Domain | Distributed Systems & Edge Computing |
-| Language | Python |
-| Architecture | Decentralized Peer-to-Peer |
-| Development Branch | Navya |
-| Latest Milestone | Day 33 – Implementation in progress |
-| Day 32 Tests | 15 passed after persistence enhancement |
-| Full Project Regression | 170 passed (latest verified) |
-| Repository | [Moulya-k-m/MeshWeaver](https://github.com/Moulya-k-m/MeshWeaver) |
+*Run the tests in the appropriate project environment. Network and multi-node experiments may require their respective configurations and ports.*
 
 ---
 
-<div align="center">
+## ⚖️ Design Considerations and Limitations
 
-### 🕸️ MeshWeaver
+MeshWeaver is an academic and engineering project focused on exploring distributed systems concepts through a practical implementation.
 
-**Decentralized Communication · Reliable Routing · Intelligent Scheduling · Fault Tolerance · Persistent Idempotency · Replay Protection**
+Some important considerations:
 
-*Building a more resilient approach to distributed task processing.*
+- Nodes must be able to communicate over the configured network.
+- Firewall rules and port availability can affect multi-node communication.
+- Network partitions and simultaneous worker failures can introduce recovery complexity.
+- Performance results depend on the local machine and test configuration.
+- Persistent journals require appropriate management as their data grows.
+- The project has not been presented as a production-hardened distributed infrastructure platform.
 
-Developed as part of the Infotact Solutions internship project.
+---
 
-**Week 6 · Day 33**
+## 🔮 Future Scope
 
-</div>
+Potential directions for further development include:
+
+- Multi-machine deployment and benchmarking.
+- Advanced distributed consensus and coordination mechanisms.
+- Improved load-balancing strategies.
+- Expanded observability and monitoring dashboards.
+- More comprehensive security testing.
+- Large-scale network experiments.
+- Containerized deployment and orchestration.
+
+---
+
+## 📚 Project Information
+
+**Project Name:** MeshWeaver
+
+**Project Title:** Zero-Dependency P2P Async Task Broker
+
+**Domain:** Distributed Systems and Edge Computing
+
+**Primary Language:** Python
+
+**Development Repository:** [Moulya-k-m/MeshWeaver](https://github.com/Moulya-k-m/MeshWeaver)
+
+**Development Branch:** `Navya`
+
+**Development Documentation:** Individual milestone README files are maintained within their respective project folders.
+
+---
+
+### Built with Python | Focused on Decentralization, Reliability, and Distributed Computing.
+
