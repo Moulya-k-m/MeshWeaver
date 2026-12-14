@@ -15,14 +15,13 @@ from meshweaver.tasks import TaskManager
 
 
 def execute_task(payload, registered_functions=None):
-    """Execute a built-in operation or an explicitly registered function.
-
-    Arbitrary Python source and pickled callables are intentionally unsupported.
-    """
+    """Execute a built-in operation or an explicitly registered function."""
     if not isinstance(payload, dict):
         raise TypeError("Task payload must be a dictionary")
+
     operation = payload.get("operation")
     args = payload.get("args", [])
+
     if not isinstance(args, (list, tuple)):
         raise TypeError("Task args must be a list or tuple")
 
@@ -62,7 +61,6 @@ class MeshNode:
     HEARTBEAT_INTERVAL = 3
     HEARTBEAT_FAILURE_THRESHOLD = 3
 
-    
     def __init__(self, host="127.0.0.1", port=8888, node_id=None):
         self.host = host
         self.port = port
@@ -74,69 +72,96 @@ class MeshNode:
         # Distributed discovery and storage.
         self.dht = DHT(self)
 
-        # Resource monitoring and least-load scheduling.
+        # Resource monitoring and scheduling.
         self.resource_monitor = ResourceMonitor()
         self.scheduler = Scheduler()
         self.tasks = TaskManager()
         self.task_functions = {}
 
-        # Background resource-sharing task.
+        # Background tasks.
         self._resource_task = None
         self._heartbeat_task = None
         self._heartbeat_failures = {}
 
     def register_task(self, name, function):
-        """Register a trusted local function by name for remote invocation.
-
-        Every node that may execute the function must register the same name.
-        Do not register functions that perform unsafe or untrusted operations.
-        """
+        """Register a trusted local function by name."""
         if not isinstance(name, str) or not name.isidentifier():
             raise ValueError("Task name must be a valid Python identifier")
+
         if not callable(function):
             raise TypeError("Task function must be callable")
+
         if name in {"add", "multiply", "divide"}:
             raise ValueError("Built-in task names cannot be overridden")
+
         self.task_functions[name] = function
 
     async def submit_task(self, operation, args=None, timeout=30, retries=3):
-        """Submit to a schedulable peer, or execute locally if none are available."""
+        """Submit a task to a peer or execute locally if none are available."""
         args = [] if args is None else args
+
         if not isinstance(args, (list, tuple)):
             raise TypeError("args must be a list or tuple")
+
         record = await self.tasks.create(operation)
+
+        payload = {
+            "operation": operation,
+            "args": list(args),
+            "task_id": record.task_id
+        }
+
         try:
             await self.tasks.transition(record.task_id, "scheduled")
             await self.tasks.transition(record.task_id, "running")
+
             try:
                 result = await asyncio.wait_for(
-                    self.route_task({"operation": operation, "args": list(args),
-                                     "task_id": record.task_id}, retries=retries),
-                    timeout=timeout,
+                    self.route_task(payload, retries=retries),
+                    timeout=timeout
                 )
+
             except RuntimeError as exc:
-                # A standalone node is still useful for local demos and development.
-                # Fall back locally only when there are no schedulable peers at all;
-                # do not mask failures from peers that were actually contacted.
                 if str(exc) != "No available peers for task execution":
                     raise
-                record.executor = self.get_node_id()
+
+                # Execute locally only if no peers are available.
+                await self.tasks.set_executor(
+                    record.task_id,
+                    self.get_node_id()
+                )
+
                 result = await asyncio.wait_for(
                     asyncio.to_thread(
                         execute_task,
-                        {"operation": operation, "args": list(args),
-                         "task_id": record.task_id},
-                        self.task_functions,
+                        payload,
+                        self.task_functions
                     ),
-                    timeout=timeout,
+                    timeout=timeout
                 )
-            await self.tasks.transition(record.task_id, "completed", result=result)
+
+            await self.tasks.transition(
+                record.task_id,
+                "completed",
+                result=result
+            )
+
             return result
+
         except asyncio.TimeoutError:
-            await self.tasks.transition(record.task_id, "timed_out", error="Task timed out")
+            await self.tasks.transition(
+                record.task_id,
+                "timed_out",
+                error="Task timed out"
+            )
             raise
+
         except Exception as exc:
-            await self.tasks.transition(record.task_id, "failed", error=str(exc))
+            await self.tasks.transition(
+                record.task_id,
+                "failed",
+                error=str(exc)
+            )
             raise
 
     def get_task(self, task_id):
@@ -147,11 +172,15 @@ class MeshNode:
 
     def get_status(self):
         """Return a JSON-compatible node status snapshot."""
-        return {"node_id": self.get_node_id(), "host": self.host, "port": self.port,
-                "running": self.server is not None,
-                "peer_count": len(self.get_peers()),
-                "resources": self.resource_monitor.get_resource_usage(),
-                "tasks": self.list_tasks()}
+        return {
+            "node_id": self.get_node_id(),
+            "host": self.host,
+            "port": self.port,
+            "running": self.server is not None,
+            "peer_count": len(self.get_peers()),
+            "resources": self.resource_monitor.get_resource_usage(),
+            "tasks": self.list_tasks()
+        }
 
     def get_node_id(self):
         return self.identity.get_id()
@@ -167,7 +196,6 @@ class MeshNode:
 
     async def _send_message(self, peer, message_type, payload):
         """Send one message to a peer and return its response."""
-
         reader = None
         writer = None
 
@@ -206,8 +234,7 @@ class MeshNode:
                     pass
 
     async def broadcast_resource_update(self):
-        """Send this node's current resource usage to known peers."""
-
+        """Send this node's resource usage to known peers."""
         usage = self.resource_monitor.get_resource_usage()
 
         payload = {
@@ -230,8 +257,7 @@ class MeshNode:
                 )
 
     async def _resource_update_loop(self):
-        """Periodically share resource usage with known peers."""
-
+        """Periodically share resource usage."""
         while True:
             try:
                 await self.broadcast_resource_update()
@@ -240,11 +266,8 @@ class MeshNode:
 
             await asyncio.sleep(self.RESOURCE_UPDATE_INTERVAL)
 
-
-    
     async def _heartbeat_loop(self):
-        """Monitor peer availability using periodic heartbeat requests."""
-
+        """Monitor peer availability."""
         while True:
             for peer in self.get_peers():
                 peer_id = peer.node_id
@@ -268,21 +291,14 @@ class MeshNode:
 
                     if failures >= self.HEARTBEAT_FAILURE_THRESHOLD:
                         self.scheduler.set_peer_availability(
-                            peer_id, False
+                            peer_id,
+                            False
                         )
 
             await asyncio.sleep(self.HEARTBEAT_INTERVAL)
 
-
-
     async def route_task(self, payload, retries=3):
-        """
-        Route a task to the least-loaded available peer.
-
-        Retries are for connection/communication failures.
-        A task execution error is returned immediately and is not retried.
-        """
-
+        """Route a task to the least-loaded available peer."""
         if not isinstance(payload, dict):
             raise TypeError("Task payload must be a dictionary")
 
@@ -307,7 +323,6 @@ class MeshNode:
                 continue
 
             attempted_peers.add(peer_id)
-
             peer = self.peer_registry.get_peer(peer_id)
 
             if peer is None:
@@ -330,19 +345,24 @@ class MeshNode:
 
                 if result_payload.get("status") == "success":
                     self.scheduler.set_peer_availability(peer_id, True)
+
+                    # Record which peer executed the task.
+                    task_id = payload.get("task_id")
+
+                    if task_id and self.tasks.get(task_id):
+                        await self.tasks.set_executor(task_id, peer_id)
+
                     return result_payload.get("result")
 
                 if result_payload.get("status") == "error":
                     raise RuntimeError(
-                        f"Remote task failed: "
+                        "Remote task failed: "
                         f"{result_payload.get('error', 'Unknown error')}"
                     )
 
                 raise ConnectionError("Invalid task response")
 
-            except RuntimeError as error:
-                if str(error).startswith("Remote task failed:"):
-                    raise
+            except RuntimeError:
                 raise
 
             except (OSError, asyncio.TimeoutError, ConnectionError) as error:
@@ -355,7 +375,6 @@ class MeshNode:
 
     async def handle_client(self, reader, writer):
         """Handle incoming TCP messages."""
-
         address = writer.get_extra_info("peername")
         print(f"Node {self.get_node_id()} connected to {address}")
 
@@ -375,25 +394,77 @@ class MeshNode:
                     )
 
                     if message["type"] == "task":
+                        payload = message["payload"]
+                        task_id = payload.get("task_id")
+                        operation = payload.get("operation")
+
                         try:
-                            result = execute_task(message["payload"], self.task_functions)
+                            # Create a worker-side task record.
+                            record = await self.tasks.create(
+                                operation,
+                                task_id=task_id
+                            )
+
+                            task_id = record.task_id
+
+                            await self.tasks.transition(
+                                task_id,
+                                "scheduled"
+                            )
+
+                            await self.tasks.transition(
+                                task_id,
+                                "running",
+                                executor=self.get_node_id()
+                            )
+
+                            result = await asyncio.to_thread(
+                                execute_task,
+                                payload,
+                                self.task_functions
+                            )
+
+                            await self.tasks.transition(
+                                task_id,
+                                "completed",
+                                result=result
+                            )
 
                             response = create_message(
                                 "result",
                                 self.get_node_id(),
                                 {
                                     "status": "success",
-                                    "result": result
+                                    "result": result,
+                                    "executor": self.get_node_id(),
+                                    "task_id": task_id
                                 }
                             )
 
                         except Exception as error:
+                            current = (
+                                self.tasks.get(task_id)
+                                if task_id else None
+                            )
+
+                            if current and current["status"] in {
+                                "pending", "scheduled", "running"
+                            }:
+                                await self.tasks.transition(
+                                    task_id,
+                                    "failed",
+                                    error=str(error),
+                                    executor=self.get_node_id()
+                                )
+
                             response = create_message(
                                 "result",
                                 self.get_node_id(),
                                 {
                                     "status": "error",
-                                    "error": str(error)
+                                    "error": str(error),
+                                    "executor": self.get_node_id(),
+                                    "task_id": task_id
                                 }
                             )
 
@@ -405,7 +476,7 @@ class MeshNode:
                             host = payload.get("host")
                             port = payload.get("port")
 
-                            # Register the peer if it is not known yet.
+                            # Register unknown peers.
                             if self.peer_registry.get_peer(sender_id) is None:
                                 try:
                                     self.add_peer(
@@ -418,7 +489,6 @@ class MeshNode:
                                 except (TypeError, ValueError):
                                     pass
 
-                            # Update its resource information.
                             self.scheduler.update_peer_load(
                                 sender_id,
                                 payload["cpu_percent"],
@@ -463,8 +533,7 @@ class MeshNode:
             print(f"Disconnected: {address}")
 
     async def start(self):
-        """Start this node's TCP server and resource sharing."""
-
+        """Start the TCP server and background tasks."""
         if self.server is not None:
             raise RuntimeError("Node server is already running")
 
@@ -482,9 +551,10 @@ class MeshNode:
         self._resource_task = asyncio.create_task(
             self._resource_update_loop()
         )
+
         self._heartbeat_task = asyncio.create_task(
             self._heartbeat_loop()
-)
+        )
 
     async def join_network(
         self,
@@ -493,7 +563,6 @@ class MeshNode:
         bootstrap_node_id
     ):
         """Join an existing MeshWeaver network."""
-
         bootstrap_peer = Peer(
             node_id=bootstrap_node_id,
             host=bootstrap_host,
@@ -503,8 +572,7 @@ class MeshNode:
         return await self.dht.join(bootstrap_peer)
 
     async def stop(self):
-        """Stop this node and its background tasks."""
-
+        """Stop the node and its background tasks."""
         if self._resource_task is not None:
             self._resource_task.cancel()
 
@@ -515,7 +583,6 @@ class MeshNode:
 
             self._resource_task = None
 
-        # Stop heartbeat monitoring
         if self._heartbeat_task is not None:
             self._heartbeat_task.cancel()
 
@@ -532,11 +599,9 @@ class MeshNode:
             self.server = None
 
             print(f"Node {self.get_node_id()} stopped")
-            
-        
+
     async def serve_forever(self):
         """Keep the node running."""
-
         if self.server is None:
             await self.start()
 
@@ -563,7 +628,6 @@ if __name__ == "__main__":
 
 async def handle_client(reader, writer):
     """Backward-compatible standalone client handler."""
-
     address = writer.get_extra_info("peername")
     print(f"Connected to {address}")
 
