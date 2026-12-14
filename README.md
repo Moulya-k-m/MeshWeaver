@@ -10,8 +10,8 @@
 ![Python](https://img.shields.io/badge/Python-3.13-blue?logo=python&logoColor=white)
 ![AsyncIO](https://img.shields.io/badge/AsyncIO-Asynchronous-purple)
 ![Protocol](https://img.shields.io/badge/Protocol-UDP-orange)
-![Tests](https://img.shields.io/badge/Tests-170_Passed-brightgreen)
-![Progress](https://img.shields.io/badge/Development-Day%2027-blue)
+![Tests](https://img.shields.io/badge/Tests-190_Passed-brightgreen)
+![Progress](https://img.shields.io/badge/Development-Day%2030-blue)
 ![Status](https://img.shields.io/badge/Status-In%20Development-yellow)
 
 An asynchronous task execution broker designed to explore
@@ -164,6 +164,10 @@ execution limits, lifecycle records, and result caches.
 | Task owner validation | Completed |
 | Status query retries and timeouts | Completed |
 | Persistent task storage | Completed (Optional SQLite) |
+| Automatic worker discovery | Completed (Configured localhost ports) |
+| Performance benchmarking | Completed |
+| Final integrated demonstration | Verified |
+| Final project documentation | Completed |
 | Shutdown timeout management | Completed |
 | Synchronous task protection | Completed |
 | Multi-worker scheduling | Completed |
@@ -202,7 +206,12 @@ MeshWeaver/
 │   ├── pool_status_demo.py
 │   ├── pool_reliability_demo.py
 │   ├── task_storage.py
-│   └── persistence_demo.py
+│   ├── persistence_demo.py
+│   ├── discovery.py
+│   ├── discovery_demo.py
+│   ├── performance.py
+│   ├── performance_demo.py
+│   └── final_demo.py
 │
 ├── tests/
 │   ├── __init__.py
@@ -225,7 +234,9 @@ MeshWeaver/
 │   ├── test_pool_cancellation.py
 │   ├── test_pool_status.py
 │   ├── test_pool_reliability.py
-│   └── test_task_storage.py
+│   ├── test_task_storage.py
+│   ├── test_discovery.py
+│   └── test_performance.py
 │
 ├── docs/
 │   ├── week1-progress.md
@@ -245,7 +256,12 @@ MeshWeaver/
 │   ├── dec04-progress.md
 │   ├── dec05-progress.md
 │   ├── dec06-progress.md
-│   └── dec07-progress.md
+│   ├── dec07-progress.md
+│   ├── dec14-discovery.md
+│   ├── performance-results.md
+│   ├── performance-results.json
+│   ├── final-project-report.md
+│   └── user-guide.md
 │
 ├── .gitignore
 ├── requirements.txt
@@ -3365,6 +3381,392 @@ xychart-beta
 
 </details>
 
+<details open>
+<summary><b>Day 28 - Automatic Worker Discovery</b></summary>
+
+## Automatic Worker Discovery
+
+**Implementation Date:** December 14, 2026
+
+### Objective
+
+Discover responsive worker endpoints automatically using
+configured localhost candidate ports and UDP heartbeat probes.
+
+### Implemented Features
+
+- Candidate port validation.
+- Duplicate candidate elimination.
+- Concurrent heartbeat probing.
+- Configurable timeout and concurrency.
+- Automatic worker pool registration.
+- Duplicate registration prevention.
+- Unavailable worker detection.
+- Newly started worker discovery.
+- Temporary client transport cleanup.
+
+### Discovery Architecture
+
+```mermaid
+flowchart TD
+    A[Candidate Ports] --> B[Validate and Deduplicate]
+    B --> C[Concurrent UDP Probes]
+    C --> D{Responsive Worker?}
+    D -->|Yes| E[Register Worker]
+    D -->|No| F[Exclude Endpoint]
+    E --> G[Worker Pool]
+    G --> H[Health Verification]
+    H --> I[Task Scheduling]
+```
+
+### Live Demonstration Results
+
+| Metric | Result |
+|---|---:|
+| Initial workers discovered | 3 |
+| Initial workers registered | 3 |
+| Successful execution tasks | 9 |
+| Unexpected task failures | 0 |
+| Unavailable workers detected | 1 |
+| Newly discovered workers | 1 |
+| Duplicate registrations | 0 |
+
+### Worker Distribution
+
+```mermaid
+xychart-beta
+    title "Discovery Demo Task Distribution"
+    x-axis ["Worker 1", "Worker 2", "Worker 3", "New Worker"]
+    y-axis "Successful Tasks" 0 --> 4
+    bar [3, 3, 3, 0]
+```
+
+### Automated Testing
+
+```text
+Ran 10 tests in 0.596s
+
+OK
+```
+
+Full regression:
+
+```text
+Ran 180 tests in 19.548s
+
+OK
+```
+
+### Execution
+
+```powershell
+python -m meshweaver.discovery_demo
+python -m unittest tests.test_discovery -v
+```
+
+### Files
+
+- `meshweaver/discovery.py`
+- `meshweaver/discovery_demo.py`
+- `tests/test_discovery.py`
+- `docs/dec14-discovery.md`
+
+[View Day 28 Documentation](docs/dec14-discovery.md)
+
+</details>
+
+<details open>
+<summary><b>Day 29 - Performance Benchmarking and Stress Testing</b></summary>
+
+## Performance Benchmarking
+
+**Implementation Date:** December 14, 2026
+
+### Objective
+
+Measure throughput, latency and task execution reliability
+under controlled concurrent workloads.
+
+### Benchmark Configuration
+
+| Parameter | Value |
+|---|---|
+| Workers | 3 |
+| Concurrent submissions | 12 |
+| Workloads | 100, 500 and 1000 tasks |
+| Strategies | Round Robin and Least Loaded |
+| Network | Localhost UDP |
+| Scenarios | 6 |
+
+### Benchmark Architecture
+
+```mermaid
+flowchart TD
+    A[Benchmark Workload] --> B[Concurrency Control]
+    B --> C[Worker Pool]
+    C --> D[Worker 1]
+    C --> E[Worker 2]
+    C --> F[Worker 3]
+    D --> G[Result Collection]
+    E --> G
+    F --> G
+    G --> H[Performance Statistics]
+    H --> I[JSON Report]
+```
+
+### Actual Performance Results
+
+| Strategy | Tasks | Successful | Failed | Throughput (tasks/s) | Average Latency (ms) | P95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| Round Robin | 100 | 100 | 0 | 1629.240 | 6.100 | 9.088 |
+| Round Robin | 500 | 500 | 0 | 1892.395 | 5.531 | 9.782 |
+| Round Robin | 1000 | 1000 | 0 | 1880.949 | 5.827 | 10.629 |
+| Least Loaded | 100 | 100 | 0 | 1868.453 | 5.761 | 11.179 |
+| Least Loaded | 500 | 500 | 0 | 2382.232 | 4.563 | 8.716 |
+| Least Loaded | 1000 | 1000 | 0 | 766.613 | 13.963 | 21.200 |
+
+### Throughput Comparison
+
+```mermaid
+xychart-beta
+    title "Scheduling Throughput Comparison"
+    x-axis ["100 Tasks", "500 Tasks", "1000 Tasks"]
+    y-axis "Tasks per Second" 0 --> 2500
+    bar [1629.240, 1892.395, 1880.949]
+    bar [1868.453, 2382.232, 766.613]
+```
+
+First series: Round Robin.
+
+Second series: Least Loaded.
+
+### Latency Comparison
+
+```mermaid
+xychart-beta
+    title "Average Task Latency"
+    x-axis ["100 Tasks", "500 Tasks", "1000 Tasks"]
+    y-axis "Milliseconds" 0 --> 16
+    bar [6.100, 5.531, 5.827]
+    bar [5.761, 4.563, 13.963]
+```
+
+First series: Round Robin.
+
+Second series: Least Loaded.
+
+### Benchmark Summary
+
+| Metric | Result |
+|---|---:|
+| Total measured tasks | 3200 |
+| Successful tasks | 3200 |
+| Failed tasks | 0 |
+| Success rate | 100% |
+| Peak observed throughput | 2382.232 tasks/s |
+| Pending tasks | 0 |
+
+### Performance Observations
+
+- All six scenarios completed successfully.
+- Both strategies distributed tasks across three workers.
+- Least Loaded achieved the highest observed throughput
+  in the 500-task scenario.
+- Round Robin performed better in the measured
+  1000-task scenario.
+- Repeated measurements are required before establishing
+  a general performance advantage.
+
+### Automated Testing
+
+```text
+Ran 10 tests in 0.053s
+
+OK
+```
+
+Full regression:
+
+```text
+Ran 190 tests in 22.901s
+
+OK
+```
+
+### Execution
+
+```powershell
+python -m meshweaver.performance_demo
+python -m unittest tests.test_performance -v
+```
+
+### Files
+
+- `meshweaver/performance.py`
+- `meshweaver/performance_demo.py`
+- `tests/test_performance.py`
+- `docs/performance-results.json`
+- `docs/performance-results.md`
+
+[View Performance Documentation](docs/performance-results.md)
+
+[View Raw Benchmark Results](docs/performance-results.json)
+
+</details>
+
+<details open>
+<summary><b>Day 30 - Final Project Integration and Documentation</b></summary>
+
+## Final Project Integration
+
+**Implementation Date:** December 14, 2026
+
+### Final System Architecture
+
+```mermaid
+flowchart TD
+    A[Client Application] --> B[Worker Pool]
+    C[Automatic Discovery] --> B
+    D[Health Monitoring] --> B
+    B --> E[Task Scheduler]
+    E --> F[UDP Worker 1]
+    E --> G[UDP Worker 2]
+    E --> H[UDP Worker 3]
+    F --> I[Task Results]
+    G --> I
+    H --> I
+    I --> A
+    B --> J[Tracked Task History]
+    J --> K[SQLite Metadata Storage]
+    B --> L[Execution Metrics]
+    L --> M[Performance Reports]
+```
+
+### Final Integration Phases
+
+| Phase | Verification | Status |
+|---|---|---|
+| 1 | Worker initialization | Passed |
+| 2 | Automatic discovery | Passed |
+| 3 | Round Robin scheduling | Passed |
+| 4 | Least Loaded scheduling | Passed |
+| 5 | Persistent task history | Passed |
+| 6 | Intentional failure handling | Passed |
+| 7 | Worker availability | Passed |
+| 8 | Performance verification | Passed |
+| 9 | Final statistics | Passed |
+| 10 | Persistence reopen | Passed |
+
+### Final Worker Statistics
+
+| Worker | Healthy | Assigned | Successful | Failed | Pending |
+|---|---|---:|---:|---:|---:|
+| 53013 | No | 6 | 6 | 0 | 0 |
+| 53014 | Yes | 56 | 55 | 1 | 0 |
+| 53015 | Yes | 56 | 56 | 0 | 0 |
+| Total | - | 118 | 117 | 1 | 0 |
+
+The unsuccessful task was an intentional failure-handling
+demonstration.
+
+### Final Task Outcomes
+
+```mermaid
+pie showData
+    title Integrated Demonstration Outcomes
+    "Successful Tasks" : 117
+    "Intentional Failure" : 1
+```
+
+### Persistent Storage Verification
+
+| Metric | Result |
+|---|---:|
+| Completed records | 1 |
+| Failed records | 1 |
+| Total persistent records | 2 |
+| Storage errors | 0 |
+
+Both records were restored after reopening the database
+through a new worker pool.
+
+### Integrated Performance Verification
+
+| Metric | Result |
+|---|---:|
+| Healthy workers | 2 |
+| Concurrency | 8 |
+| Benchmark tasks | 100 |
+| Successful tasks | 100 |
+| Failed tasks | 0 |
+| Throughput | 921.413 tasks/s |
+| Average latency | 7.541 ms |
+| P95 latency | 12.203 ms |
+
+### Final Demonstration Output
+
+```text
+All integrated assertions passed.
+
+Original pool closed: True
+Reopened pool closed: True
+Temporary database cleaned up.
+
+FINAL PROJECT DEMONSTRATION COMPLETED
+```
+
+### Final Project Metrics
+
+| Metric | Verified Result |
+|---|---|
+| Latest development milestone | Day 30 |
+| Automated tests | 190 |
+| Automated tests passed | 190 |
+| Automated test failures | 0 |
+| Separate benchmark scenarios | 6 |
+| Separate benchmark tasks | 3200 |
+| Separate benchmark failures | 0 |
+| Final integration phases | 10 |
+| Final integrated tasks | 118 |
+| Final integrated successful tasks | 117 |
+| Intentional integrated failures | 1 |
+| Unexpected integrated failures | 0 |
+
+### Final Execution Commands
+
+```powershell
+python -m meshweaver.final_demo
+python -m unittest discover -v
+```
+
+### Final Deliverables
+
+- `meshweaver/final_demo.py`
+- `docs/final-project-report.md`
+- `docs/user-guide.md`
+
+[View Final Project Report](docs/final-project-report.md)
+
+[View User Guide](docs/user-guide.md)
+
+### Completion Statement
+
+The MeshWeaver localhost prototype has been implemented
+and verified within its tested development scope.
+
+All 190 automated tests passed. All 3200 tasks in the
+separate benchmark completed successfully.
+
+All ten final integration phases passed.
+
+Production authentication, multi-host networking,
+durable task replay and production-scale performance
+remain outside the verified scope.
+
+</details>
+
+
+
 
 
 ---
@@ -3443,6 +3845,9 @@ python -m meshweaver.pool_reliability_demo
 
 ```bash
 python -m meshweaver.persistence_demo
+python -m meshweaver.discovery_demo
+python -m meshweaver.performance_demo
+python -m meshweaver.final_demo
 ```
 
 
@@ -3494,19 +3899,21 @@ Equal workloads are resolved using round-robin rotation.
 | Dec 5 | Pool-Level Task Status Routing | 10 | 150 |
 | Dec 6 | Worker Pool Reliability | 10 | 160 |
 | Dec 7 | Persistent Task History | 10 | 170 |
+| Dec 14 | Automatic Worker Discovery | 10 | 180 |
+| Dec 14 | Performance Benchmarking | 10 | 190 |
 
 ```mermaid
 xychart-beta
     title "Automated Testing Growth"
-    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2", "Dec 3", "Dec 4", "Dec 5", "Dec 6", "Dec 7"]
-    y-axis "Passed Tests" 0 --> 170
-    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170]
+    x-axis ["Nov 18", "Nov 19", "Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2", "Dec 3", "Dec 4", "Dec 5", "Dec 6", "Dec 7", "D28", "D29"]
+    y-axis "Passed Tests" 0 --> 200
+    bar [4, 8, 11, 20, 25, 31, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190]
 ```
 
 ### Latest Test Execution
 
 ```text
-Ran 170 tests in 22.118s
+Ran 190 tests in 22.901s
 
 OK
 ```
@@ -3533,7 +3940,9 @@ OK
 | Pool-Level Task Status Routing | 10 | Passed |
 | Worker Pool Reliability | 10 | Passed |
 | Persistent Task History | 10 | Passed |
-| **Total** | **170** | **Passed** |
+| Automatic Worker Discovery | 10 | Passed |
+| Performance Benchmarking | 10 | Passed |
+| **Total** | **190** | **Passed** |
 
 ---
 
@@ -3572,7 +3981,7 @@ OK
 - [x] Worker availability checks
 - [x] Worker distribution metrics
 - [x] Multi-worker integration testing
-- [ ] Automatic worker discovery
+- [x] Automatic worker discovery
 - [x] Continuous health monitoring
 - [x] Automatic unavailable worker detection
 - [x] Client connection refresh
@@ -3580,8 +3989,8 @@ OK
 - [x] Monitoring lifecycle management
 - [x] Background monitoring cleanup
 - [x] 100 automated tests milestone
-- [ ] Exponential reconnection backoff
-- [ ] Consecutive failure thresholds
+- [x] Exponential reconnection backoff
+- [x] Consecutive failure thresholds
 - [x] Load-aware scheduling
 - [x] Configurable scheduling strategies
 - [x] Runtime scheduling strategy switching
@@ -3634,8 +4043,15 @@ OK
 - [x] Database reopening verification
 - [x] Multi-worker persistence demonstration
 - [x] 170 automated tests milestone
+- [x] 180 automated tests milestone
+- [x] 190 automated tests milestone
+- [x] Performance benchmarking
+- [x] 3200-task benchmark verification
+- [x] Final integrated demonstration
+- [x] Final project report
+- [x] User guide
 - [x] Extended integration testing
-- [ ] Final project documentation
+- [x] Final project documentation
 
 ---
 
@@ -3655,10 +4071,15 @@ OK
 - Async cancellation requires cooperative coroutines.
 - Shutdown timeout is a grace period, not a strict deadline.
 - Non-terminating synchronous tasks or cancellation-resistant coroutines may delay shutdown.
-- Workers require manual registration.
+- Workers support manual registration and discovery from configured localhost ports.
 - Worker health reflects the latest completed health check.
 - Heartbeat responses do not guarantee execution capacity.
-- Automatic worker discovery is not implemented.
+- Automatic discovery is limited to configured localhost candidate ports.
+- Continuous background discovery is not implemented.
+- Multi-host discovery is not implemented.
+- Benchmark results represent a single controlled local run.
+- Maximum sustainable production capacity remains unverified.
+- SQLite persistence overhead has not been benchmarked.
 - Workers must be restarted externally.
 - Reconnection may occur repeatedly during extended outages.
 - Client reconnection can change endpoint identity.
@@ -3709,6 +4130,11 @@ OK
 - [December 5 Progress](docs/dec05-progress.md)
 - [December 6 Progress](docs/dec06-progress.md)
 - [December 7 Progress](docs/dec07-progress.md)
+- [Day 28 - Automatic Worker Discovery](docs/dec14-discovery.md)
+- [Day 29 - Performance Benchmarking](docs/performance-results.md)
+- [Raw Benchmark Results](docs/performance-results.json)
+- [Day 30 - Final Project Report](docs/final-project-report.md)
+- [MeshWeaver User Guide](docs/user-guide.md)
 
 ---
 
@@ -3722,8 +4148,8 @@ OK
 | Project | MeshWeaver |
 | Domain | Distributed Systems & Edge Computing |
 | Development Branch | Ameesha |
-| Latest Development Day | Day 27 |
-| Automated Tests Passed | 170 |
+| Latest Development Day | Day 30 |
+| Automated Tests Passed | 190 |
 
 ### Contributions
 
@@ -3748,8 +4174,8 @@ OK
 Developed as part of the Infotact Solutions
 Python Development Internship.
 
-**Project Status: Active Development**
+**Project Status: Completed - Localhost Prototype Verified**
 
-**Last Updated: 8 December 2026**
+**Last Updated: December 14, 2026**
 
 </div>

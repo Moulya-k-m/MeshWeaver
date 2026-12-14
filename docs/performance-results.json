@@ -1,0 +1,229 @@
+{
+  "generated_at": "2026-12-14T06:51:34.008397+00:00",
+  "environment": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.13.7 (tags/v3.13.7:bcee1c3, Aug 14 2025, 14:15:11) [MSC v.1944 64 bit (AMD64)]",
+    "network": "localhost",
+    "workload": "async square calculation",
+    "concurrency": 12,
+    "warmup_tasks_per_scenario": 12,
+    "persistence_enabled": false
+  },
+  "scenarios": [
+    {
+      "total_tasks": 100,
+      "successful": 100,
+      "failed": 0,
+      "success_rate": 100.0,
+      "elapsed_seconds": 0.0613783000735566,
+      "throughput": 1629.240299587291,
+      "average_latency_ms": 6.100168008124456,
+      "median_latency_ms": 5.941250070463866,
+      "p95_latency_ms": 9.088399936445057,
+      "minimum_latency_ms": 2.1039999555796385,
+      "maximum_latency_ms": 9.586900006979704,
+      "concurrency": 12,
+      "errors": [],
+      "strategy": "round_robin",
+      "worker_count": 3,
+      "worker_distribution": {
+        "60408": {
+          "assigned": 34,
+          "successful": 34,
+          "failed": 0
+        },
+        "60410": {
+          "assigned": 33,
+          "successful": 33,
+          "failed": 0
+        },
+        "60412": {
+          "assigned": 33,
+          "successful": 33,
+          "failed": 0
+        }
+      },
+      "pending_tasks": 0
+    },
+    {
+      "total_tasks": 500,
+      "successful": 500,
+      "failed": 0,
+      "success_rate": 100.0,
+      "elapsed_seconds": 0.2642154999775812,
+      "throughput": 1892.3946552811065,
+      "average_latency_ms": 5.530800001695752,
+      "median_latency_ms": 4.845899995416403,
+      "p95_latency_ms": 9.78170009329915,
+      "minimum_latency_ms": 3.6883000284433365,
+      "maximum_latency_ms": 17.27409998420626,
+      "concurrency": 12,
+      "errors": [],
+      "strategy": "round_robin",
+      "worker_count": 3,
+      "worker_distribution": {
+        "60414": {
+          "assigned": 167,
+          "successful": 167,
+          "failed": 0
+        },
+        "60416": {
+          "assigned": 167,
+          "successful": 167,
+          "failed": 0
+        },
+        "60418": {
+          "assigned": 166,
+          "successful": 166,
+          "failed": 0
+        }
+      },
+      "pending_tasks": 0
+    },
+    {
+      "total_tasks": 1000,
+      "successful": 1000,
+      "failed": 0,
+      "success_rate": 100.0,
+      "elapsed_seconds": 0.5316463999915868,
+      "throughput": 1880.9494431182545,
+      "average_latency_ms": 5.827008096501231,
+      "median_latency_ms": 5.1310500130057335,
+      "p95_latency_ms": 10.629300028085709,
+      "minimum_latency_ms": 1.9536999752745032,
+      "maximum_latency_ms": 18.74249998945743,
+      "concurrency": 12,
+      "errors": [],
+      "strategy": "round_robin",
+      "worker_count": 3,
+      "worker_distribution": {
+        "60420": {
+          "assigned": 334,
+          "successful": 334,
+          "failed": 0
+        },
+        "60422": {
+          "assigned": 333,
+          "successful": 333,
+          "failed": 0
+        },
+        "60424": {
+          "assigned": 333,
+          "successful": 333,
+          "failed": 0
+        }
+      },
+      "pending_tasks": 0
+    },
+    {
+      "total_tasks": 100,
+      "successful": 100,
+      "failed": 0,
+      "success_rate": 100.0,
+      "elapsed_seconds": 0.05352019995916635,
+      "throughput": 1868.4534078029562,
+      "average_latency_ms": 5.760544005315751,
+      "median_latency_ms": 5.67835004767403,
+      "p95_latency_ms": 11.178900022059679,
+      "minimum_latency_ms": 2.2378999274224043,
+      "maximum_latency_ms": 11.397500056773424,
+      "concurrency": 12,
+      "errors": [],
+      "strategy": "least_loaded",
+      "worker_count": 3,
+      "worker_distribution": {
+        "60426": {
+          "assigned": 35,
+          "successful": 35,
+          "failed": 0
+        },
+        "60428": {
+          "assigned": 33,
+          "successful": 33,
+          "failed": 0
+        },
+        "60430": {
+          "assigned": 32,
+          "successful": 32,
+          "failed": 0
+        }
+      },
+      "pending_tasks": 0
+    },
+    {
+      "total_tasks": 500,
+      "successful": 500,
+      "failed": 0,
+      "success_rate": 100.0,
+      "elapsed_seconds": 0.20988720003515482,
+      "throughput": 2382.2319794454024,
+      "average_latency_ms": 4.562619597651064,
+      "median_latency_ms": 3.683099988847971,
+      "p95_latency_ms": 8.716000011190772,
+      "minimum_latency_ms": 2.6760000037029386,
+      "maximum_latency_ms": 12.028399971313775,
+      "concurrency": 12,
+      "errors": [],
+      "strategy": "least_loaded",
+      "worker_count": 3,
+      "worker_distribution": {
+        "60432": {
+          "assigned": 167,
+          "successful": 167,
+          "failed": 0
+        },
+        "60434": {
+          "assigned": 167,
+          "successful": 167,
+          "failed": 0
+        },
+        "60436": {
+          "assigned": 166,
+          "successful": 166,
+          "failed": 0
+        }
+      },
+      "pending_tasks": 0
+    },
+    {
+      "total_tasks": 1000,
+      "successful": 1000,
+      "failed": 0,
+      "success_rate": 100.0,
+      "elapsed_seconds": 1.3044394999742508,
+      "throughput": 766.6127865797837,
+      "average_latency_ms": 13.963432099786587,
+      "median_latency_ms": 14.195499941706657,
+      "p95_latency_ms": 21.199799957685173,
+      "minimum_latency_ms": 2.951500006020069,
+      "maximum_latency_ms": 31.39960009139031,
+      "concurrency": 12,
+      "errors": [],
+      "strategy": "least_loaded",
+      "worker_count": 3,
+      "worker_distribution": {
+        "49207": {
+          "assigned": 334,
+          "successful": 334,
+          "failed": 0
+        },
+        "49209": {
+          "assigned": 333,
+          "successful": 333,
+          "failed": 0
+        },
+        "49211": {
+          "assigned": 333,
+          "successful": 333,
+          "failed": 0
+        }
+      },
+      "pending_tasks": 0
+    }
+  ],
+  "summary": {
+    "total_tasks": 3200,
+    "successful": 3200,
+    "failed": 0
+  }
+}
