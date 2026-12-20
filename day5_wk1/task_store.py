@@ -191,6 +191,19 @@ class TaskStore:
             if task.status in ("PENDING", "RUNNING")
         )
 
+    def stats(self):
+        counts = {
+            "PENDING": 0,
+            "RUNNING": 0,
+            "COMPLETED": 0,
+            "FAILED": 0
+        }
+
+        for task in self.tasks.values():
+            counts[task.status] += 1
+
+        return counts
+
     async def complete(self, task_id, result):
         async with self.condition:
             task = self.tasks.get(task_id)
