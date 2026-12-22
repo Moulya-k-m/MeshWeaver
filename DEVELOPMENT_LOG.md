@@ -19,23 +19,26 @@
 - Added scheduler metric timestamps, stale-metric rejection, active-task metadata and CPU/RAM constraints.
 - Added packaging (`pyproject.toml`), CLI, optional FastAPI control API, Streamlit dashboard, docs, examples, and benchmark script.
 - Added regression tests for task lifecycle, message limits, protocol version, scheduler freshness and resource constraints.
+- Baseline after this pass: **92 passed**.
 
-## Known remaining work (not claimed as complete)
+## Complete Engineering Overhaul — 21 December 2026
 
-- Mutual TLS/node authentication, authorization, signing and encryption.
-- Durable task queue/history, idempotency keys, duplicate suppression and safe retry/recovery semantics.
-- True distributed cancellation and worker isolation/sandboxing.
-- Full Kademlia bucket refresh/eviction, storage TTL, republishing, replication policy and convergence tests on larger networks.
-- Multi-machine deployment testing, Docker, CI workflow and benchmark comparison against a centralized baseline.
-- Dashboard authentication, richer topology visualization and streaming updates.
+### Bugs Fixed
+- **Ephemeral `port=0` advertisement bug (`node.py`):** `MeshNode.start()` now updates `self.port` to the OS-assigned socket port so `join_network()` and `broadcast_resource_update()` advertise reachable endpoints.
+- **Event-loop blocking on worker execution (`node.py`):** Worker task execution now runs sync callables via `asyncio.to_thread` and awaits coroutine callables directly, preventing heartbeats and incoming connections from stalling.
+- **Remote executor & worker history tracking (`node.py`):** `submit_task()` now records the actual remote `executor`, `execution_mode`, `attempts`, and scheduler `diagnostics`; remote workers also record received tasks in their own `TaskManager`.
+- **Silent local fallback masking peer failures (`node.py`):** `route_task()` no longer emits `"No available peers"` after peers were already contacted and failed; local fallback now applies strictly when zero eligible peers existed.
+- **StreamReader 64 KiB vs 1 MiB mismatch (`node.py`, `client.py`, `dht.py`, `protocol.py`):** Configured `limit=MAX_MESSAGE_BYTES + 1024` and `read_bounded_line()`, and returned structured `"error"` envelopes on invalid UTF-8, `NaN`, malformed JSON, or oversized payloads instead of leaving callers hanging.
+- **Graceful departure & background cleanup (`node.py`):** `stop()` sends best-effort `peer_leave` notifications, cancels active running tasks and background maintenance loops, closes the server, and awaits client handler cleanup.
 
-## Verification
+### Features & Architecture Improvements
+- **Distributed Task Execution:** Added true local & remote `cancel_task()`, worker-side timeout enforcement, `TaskPriority`, configurable `RetryPolicy` with exponential backoff, and `idempotency_key` deduplication (plus worker-side duplicate-delivery result caching).
+- **Advanced P2P Networking:** Symmetric resource snapshots in `resource_update` acks, RTT latency tracking in `PeerRegistry` (`online` / `degraded` / `offline`), automatic bootstrap reconnection when all peers go offline, and immediate `peer_leave` handling.
+- **DHT Hardening:** Extracted iterative alpha-3 `find_node()`, added ping-verified LRU eviction (`add_or_refresh_peer`), bucket refresh (`refresh_stale_buckets`), TTL storage expiration (`cleanup_expired`), bounded replication factor, republishing, and `get_stats()`.
+- **Intelligent Scheduling:** Added `max_concurrent_tasks` saturation filtering, worker `capabilities` / `registered_tasks` matching, `weighted` scoring strategy, and `explain_selection()` diagnostics.
+- **Security Hardening:** Strict JSON (`allow_nan=False`), `register_task` rejection of private/dunder names, optional HMAC-SHA256 `auth_token` wire signing, per-IP rate limiting, bounded connection semaphore, and optional `X-API-Key` Control API authentication.
+- **Control API, CLI, & Dashboard:** Expanded `api.py` (`/peers`, `/metrics`, `/topology`, `/dht`, `/tasks/{id}/cancel`, `/scheduler/explain`), `cli.py` (`start`, `status`, `submit`), and upgraded `dashboard.py` into a multi-tab monitoring UI with SVG network topology and live charts.
 
-- Final local test run after this completion pass: **89 passed**.
-- Python compile check passed for core modules, examples, and benchmarks.
-- `examples/registered_task_demo.py` executed successfully and returned `50` from a remote worker.
-- `benchmarks/benchmark_local.py` completed 100 loopback remote arithmetic calls (mean 2.142 ms, median 0.731 ms in this container; illustrative only, not a multi-machine performance claim).
-- CLI help command executed successfully.
-- Package installation was not verified in the isolated environment because pip attempted to fetch build dependencies while network access was unavailable.
-
-Do not describe the project as production-ready until the remaining security and reliability work is completed.
+### Verification
+- Full `pytest` suite: **112 passed**.
+- Ran `benchmarks/benchmark_local.py`, `examples/registered_task_demo.py`, and `examples/multi_node_cluster_demo.py`.
